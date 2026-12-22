@@ -39,27 +39,27 @@ const psuP = (y, z) => ['psu', [0.078, y, z], [0, 0, -H]];
 
 // brins : [colonnes, rangées, pas, rayon, matériau, couleurs]
 export const CABLE_DEF = {
-  atx: { a: 'mini12', b: 'mini12', s: [12, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(-0.034, 0.018), b: board(MB.atx, [0, H, 0], 0.0055), via: ['case', [[-0.005, 0.062, -0.157], [0.042, 0.03, -0.12], [0.052, 0.012, -0.06], [0.052, 0.012, 0.055], [0.051, 0.045, 0.088]]] }, loose: coil(0.86, 0.075, 0.33) },
-  eps: { a: 'mini4', b: 'mini4', s: [4, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(0.012, 0.018), b: board(MB.eps, [0, 0, 0], 0.0055), via: ['case', [[-0.03, 0.1, -0.15], [0.02, 0.05, -0.125], [0.05, 0.013, -0.05], [0.02, 0.012, 0.08], [-0.1, 0.012, 0.19], [-0.16, 0.013, 0.219], [-0.166, 0.05, 0.222]]] }, loose: coil(0.965, 0.04, 0.3) },
-  pcie: { a: 'mini4', b: 'mini4', s: [4, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(0.04, 0.018), b: ['gpu', [0.098, 0.1085, -0.0145], [0, 0, 0]], via: ['case', [[-0.03, 0.155, -0.158], [0.0, 0.185, -0.11], [-0.015, 0.193, -0.045]]] }, loose: coil(1.035, 0.04, 0.27) },
-  sataP: { a: 'mini3', b: 'sataP', s: [5, 1, 0.0032, 0.0011, 'plastic', ['#e0b400', '#111315', '#c22b22', '#111315', '#e07a1a']], conn: { a: psuP(-0.015, -0.012), b: ['hdd', [-0.0768, -0.0275, 0.009], [0, 0, H]], via: ['case', [[-0.03, 0.09, -0.19], [0.0, 0.07, -0.186]]] }, loose: coil(1.105, 0.04, 0.25) },
+  atx: { a: 'mini12', b: 'mini12', s: [12, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(0.035, -0.025), b: board(MB.atx, [0, H, 0], 0.0055), via: ['case', [[-0.005, 0.062, -0.157], [0.042, 0.03, -0.12], [0.052, 0.012, -0.06], [0.052, 0.012, 0.055], [0.051, 0.045, 0.088]]] }, loose: coil(0.86, 0.075, 0.33) },
+  eps: { a: 'mini4', b: 'mini4', s: [4, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(0.046, 0.009), b: board(MB.eps, [0, 0, 0], 0.0055), via: ['case', [[-0.03, 0.1, -0.15], [0.02, 0.05, -0.125], [0.05, 0.013, -0.05], [0.02, 0.012, 0.08], [-0.1, 0.012, 0.19], [-0.16, 0.013, 0.219], [-0.166, 0.05, 0.222]]] }, loose: coil(0.965, 0.04, 0.3) },
+  pcie: { a: 'mini4', b: 'mini4', s: [4, 2, 0.0042, 0.0016, 'sleeve', ['#1a1c1f', '#d9dde0']], conn: { a: psuP(0.046, 0.026), b: ['gpu', [0.098, 0.1085, -0.0145], [0, 0, 0]], via: ['case', [[-0.03, 0.155, -0.158], [0.0, 0.185, -0.11], [-0.015, 0.193, -0.045]]] }, loose: coil(1.035, 0.04, 0.27) },
+  sataP: { a: 'mini3', b: 'sataP', s: [5, 1, 0.0032, 0.0011, 'plastic', ['#e0b400', '#111315', '#c22b22', '#111315', '#e07a1a']], conn: { a: psuP(0.046, -0.008), b: ['hdd', [-0.0768, -0.0275, 0.009], [0, 0, H]], via: ['case', [[-0.03, 0.09, -0.19], [0.0, 0.07, -0.186]]] }, loose: coil(1.105, 0.04, 0.25) },
   sataD: { a: 'sataD', b: 'sataD', s: [2, 1, 0.0036, 0.0021, 'plastic', ['#b3261e']], conn: { a: ['motherboard', [0.1235, 0.0045, MB.sata[1]], [H, H, 0]], b: ['hdd', [-0.0768, -0.004, 0.009], [0, 0, H]], via: ['case', [[0.062, 0.05, -0.04], [0.045, 0.075, -0.1], [0.0, 0.084, -0.15], [-0.002, 0.084, -0.172]]] }, loose: coil(1.175, 0.035, 0.24) },
   cpuFan: { a: 'none', b: 'fan4', s: [4, 1, 0.0014, 0.0008, 'plastic', ['#17191b']], conn: { a: ['cooler', [0.0385, 0.04, 0.057], [H, 0, 0]], b: board(MB.cpuFan, [0, 0, 0], 0.0035), via: ['motherboard', [[0.028, 0.035, 0.137], [0.021, 0.034, 0.1455]]] }, loose: { a: ['cooler', [0.0385, 0.04, 0.057], [H, 0, 0]], b: ['cooler', [0.012, 0.157, 0.01], [H, 0, 0]], via: ['cooler', [[0.034, 0.07, 0.072], [0.026, 0.14, 0.07], [0.014, 0.16, 0.045]]] } },
   sysFan: { a: 'none', b: 'fan4', s: [4, 1, 0.0014, 0.0008, 'plastic', ['#17191b']], conn: { a: ['fan', [0, -0.03, 0.059], [H, 0, 0]], b: board(MB.sys1, [0, 0, 0], 0.0035), via: ['case', [[-0.195, 0.085, 0.215], [-0.165, 0.075, 0.222], [-0.137, 0.075, 0.206]]] }, loose: { a: ['fan', [0, -0.03, 0.059], [H, 0, 0]], b: ['fan', [0.0165, 0.012, 0.03], [H, 0, 0]], via: ['fan', [[0.004, -0.028, 0.076], [0.016, -0.012, 0.078], [0.017, 0.006, 0.062]]] } },
   frontFan: { a: 'none', b: 'fan4', s: [4, 1, 0.0014, 0.0008, 'plastic', ['#17191b']], conn: { a: ['case', [0.178, 0.066, 0.067], RZ.map((v) => -v)], b: board(MB.sys2, [0, H, 0], 0.0035), via: ['case', [[0.13, 0.045, 0.066], [0.075, 0.05, 0.06], [0.03, 0.075, 0.053]]] }, loose: { a: ['case', [0.178, 0.066, 0.067], RZ.map((v) => -v)], b: ['case', [0.085, 0.034, 0.06], [0, 0, -H]], via: ['case', [[0.15, 0.04, 0.066], [0.125, 0.033, 0.064]]] } },
   fpanel: { a: 'none', b: 'fp', s: [6, 1, 0.0014, 0.0008, 'plastic', ['#17191b', '#17191b', '#b9bdc0', '#17191b', '#b3261e', '#17191b']], conn: { a: ['case', [0.2, 0.17, 0.228], [-H, 0, 0]], b: board(MB.fp, [0, 0, 0], 0.003), via: ['case', [[0.17, 0.05, 0.19], [0.11, 0.032, 0.1], [0.09, 0.03, -0.04], [0.05, 0.05, -0.105], [0.005, 0.075, -0.1]]] }, loose: { a: ['case', [0.2, 0.17, 0.228], [-H, 0, 0]], b: ['case', [0.1, 0.034, -0.03], [H, 0, 0]], via: ['case', [[0.17, 0.05, 0.19], [0.12, 0.032, 0.12], [0.104, 0.031, 0.04]]] } },
-  hdmi: { a: 'hdmi', b: 'hdmi', ext: true, s: [1, 1, 0, 0.0032, 'rubber', ['#121416']], conn: { a: ['world', [0.35, 1.045, 0.395], [Math.PI, 0, 0]], b: ['gpu', [-0.0945, 0.0295, 0], [0, 0, H]], via: ['bench', [[0.3, 0.013, 0.42], [-0.2, 0.013, 0.43], [-0.66, 0.013, 0.4], [-0.82, 0.02, 0.28]]] }, loose: { a: ['world', [0.35, 1.045, 0.395], [Math.PI, 0, 0]], b: ['bench', [-0.88, 0.0065, 0.33], [0, 0, -H]], via: ['bench', [[0.3, 0.013, 0.42], [-0.2, 0.013, 0.44], [-0.6, 0.013, 0.43], [-0.75, 0.006, 0.37]]] } },
-  cord: { a: 'mains', b: 'c13', ext: true, s: [1, 1, 0, 0.0036, 'rubber', ['#121416']], conn: { a: ['world', [-1.12, 1.09, 0.592], [-H, 0, 0]], b: ['psu', [-0.0745, 0.053, -0.017], [0, 0, H]], via: ['bench', [[-1.12, 0.05, 0.545], [-1.115, 0.012, 0.46], [-1.06, 0.008, 0.36], [-0.93, 0.02, 0.1]]] }, loose: { a: ['world', [-1.12, 1.09, 0.592], [-H, 0, 0]], b: ['bench', [-0.98, 0.0115, 0.27], [0, 0, H]], via: ['bench', [[-1.12, 0.05, 0.545], [-1.135, 0.012, 0.47], [-1.2, 0.008, 0.4], [-1.17, 0.009, 0.29]]] } },
+  hdmi: { a: 'hdmi', b: 'hdmi', ext: true, s: [1, 1, 0, 0.0032, 'rubber', ['#121416']], conn: { a: ['world', [0.35, 1.045, 0.395], [Math.PI, 0, 0]], b: ['gpu', [-0.0945, 0.0295, 0], [0, 0, H]], via: ['bench', [[0.3, 0.013, 0.42], [-0.2, 0.013, 0.43], [-0.66, 0.013, 0.4], [-0.82, 0.02, 0.28]]] }, loose: { a: ['world', [0.35, 1.045, 0.395], [Math.PI, 0, 0]], b: ['bench', [-0.88, 0.0065, 0.33], [0, 0, -H]], via: ['bench', [[0.3, 0.013, 0.42], [-0.2, 0.013, 0.44], [-0.6, 0.013, 0.43], [-0.75, 0.006, 0.37]]] }, free: { a: ['bench', [0.2, 0.0065, 0.4], [0, 0, H]], cut: 1 } },
+  cord: { a: 'mains', b: 'c13', ext: true, s: [1, 1, 0, 0.0036, 'rubber', ['#121416']], conn: { a: ['world', [-1.12, 1.09, 0.592], [-H, 0, 0]], b: ['psu', [-0.0745, 0.053, -0.017], [0, 0, H]], via: ['bench', [[-1.12, 0.05, 0.545], [-1.115, 0.012, 0.46], [-1.06, 0.008, 0.36], [-0.93, 0.02, 0.1]]] }, loose: { a: ['world', [-1.12, 1.09, 0.592], [-H, 0, 0]], b: ['bench', [-0.98, 0.0115, 0.27], [0, 0, H]], via: ['bench', [[-1.12, 0.05, 0.545], [-1.135, 0.012, 0.47], [-1.2, 0.008, 0.4], [-1.17, 0.009, 0.29]]] }, free: { a: ['bench', [-1.0, 0.0195, 0.44], [0, 0, H]], cut: 2 } },
 };
 
 const v3 = (a) => new Vector3(a[0], a[1], a[2]);
 export class Cable {
   constructor(id, nodes, scene) {
     this.id = id; this.nodes = nodes; this.scene = scene; const d = (this.def = CABLE_DEF[id]);
-    this.meta = { kind: 'cable', id };
+    this.meta = { kind: 'cable', id }; this.captive = d.a === 'none';
     this.plugA = new TransformNode('plugA_' + id, scene); this.plugB = new TransformNode('plugB_' + id, scene);
-    for (const [n, t] of [[this.plugA, d.a], [this.plugB, d.b]]) { n.rotationQuaternion = new Quaternion(); const g = plugGeo(t); n.meshes = g.build('plug_' + id, n, scene, this.meta); }
-    const hit = new Geo(); hit.box(M.ghostHit, [0.03, 0.03, 0.022], [0, 0.012, 0], { b: 0 }); this.hit = hit.build('plugHit_' + id, this.plugB, scene, this.meta);
+    for (const [n, t, end] of [[this.plugA, d.a, 'a'], [this.plugB, d.b, 'b']]) { n.rotationQuaternion = new Quaternion(); const g = plugGeo(t); n.meshes = g.build('plug_' + id, n, scene, { ...this.meta, end }); }
+    for (const [n, end] of [[this.plugA, 'a'], [this.plugB, 'b']]) { if (end === 'a' && this.captive) continue; const hit = new Geo(); hit.box(M.ghostHit, [end === 'a' ? 0.024 : 0.03, 0.03, end === 'a' && !this.def.ext ? 0.014 : 0.022], [0, 0.012, 0], { b: 0 }); hit.build('plugHit_' + id, n, scene, { ...this.meta, end }); }
     this.strands = []; const [nc, nr, p] = d.s;
     for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) this.strands.push([(i - (nc - 1) / 2) * p, (j - (nr - 1) / 2) * p]);
     this._mesh(); this.meshes = [this.tube, ...this.plugA.meshes, ...this.plugB.meshes];
@@ -83,35 +83,50 @@ export class Cable {
   }
   pose(an) { // ancre -> {p,q} monde
     const m = this.nodes(an[0]); const p = Vector3.TransformCoordinates(v3(an[1]), m); const q = new Quaternion(); m.decompose(undefined, q);
+    if (an[2].to) { // bout libre : le câble en sort vers le point donné
+      const y = v3(an[2].to).subtract(v3(an[1])).normalize(), x = Vector3.Cross(Vector3.Up(), y); if (x.lengthSquared() < 1e-4) x.set(1, 0, 0); x.normalize();
+      return { p, q: q.multiply(Quaternion.RotationQuaternionFromAxis(x, y, Vector3.Cross(x, y))) };
+    }
     return { p, q: q.multiply(Quaternion.FromEulerAngles(...an[2])) };
   }
-  portPose() { return this.pose(this.def.conn.b); }
+  portPose(end = 'b') { return this.pose(this.def.conn[end]); }
+  plug(end) { return end === 'a' ? this.plugA : this.plugB; }
+  /** Bout du câble le plus proche d'un point (quand on touche la gaine) */
+  endAt(p) { return !this.captive && p && Vector3.Distance(p, this.plugA.position) < Vector3.Distance(p, this.plugB.position) ? 'a' : 'b'; }
+  /** Tracé selon les bouts branchés. Un seul bout débranché : il reste écarté de son port, l'autre ne bouge pas */
+  route() {
+    const { conn, loose, ext, free } = this.def, { a, b } = this.on; if (a && b) return conn;
+    if (this.captive || ext && a) return loose; if (ext) { const r = b ? conn : loose; return { a: free.a, b: r.b, via: [r.via[0], r.via[1].slice(free.cut)] }; }
+    if (!a && !b) return loose;
+    const [n, v] = conn.via, up = (p) => [p[0], p[1] + 0.02, p[2]];
+    return a ? { a: conn.a, b: [n, up(v.at(-1)), { to: v.at(-2) }], via: [n, v.slice(0, -1)] } : { a: [n, up(v[0]), { to: v[1] }], b: conn.b, via: [n, v.slice(1)] };
+  }
   points(A, B, via) {
     const up = (o, k) => o.p.add(Vector3.Up().applyRotationQuaternion(o.q).scale(k));
     const tA = TOP[this.def.a], tB = TOP[this.def.b], e = this.def.ext ? 0.03 : 0.016;
     return [up(A, tA), up(A, tA + e), ...via, up(B, tB + e), up(B, tB)];
   }
-  target(st, drag) {
-    const rt = this.def[st === 'conn' ? 'conn' : 'loose'];
-    const A = this.pose(rt.a), B = drag || this.pose(rt.b); let via;
+  target(drag) {
+    const rt = this.rt, A = drag?.end === 'a' ? drag : this.pose(rt.a), B = drag?.end === 'b' ? drag : this.pose(rt.b); let via;
     if (drag) { const a = A.p, b = B.p, mid = Vector3.Lerp(a, b, 0.5); mid.y = Math.max(0.92, Math.min(a.y, b.y) - 0.03 + 0.0); via = [mid]; }
     else { const m = this.nodes(rt.via[0]); via = rt.via[1].map((p) => Vector3.TransformCoordinates(v3(p), m)); }
     return { A, B, pts: resample(this.points(A, B, via), SEG + 1) };
   }
-  /** state: 'conn' | 'loose' ; drag: {p,q} */
-  set(state, instant) { if (this.state === state && !instant && !this.drag) return; this.state = state; this.from = instant ? null : this.cur; this.drag = null; this.blend = instant ? 1 : 0; this.key = ''; }
+  /** a, b : bouts branchés ; drag : { end, p, q } */
+  set(a, b, instant) { const state = `${+!!a}${+!!b}`; if (this.state === state && !instant && !this.drag) return; this.state = state; this.on = { a, b }; this.rt = this.route(); this.from = instant ? null : this.cur; this.drag = null; this.blend = instant ? 1 : 0; this.key = ''; }
   update(dt) {
     if (!this.state) return;
     if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.55);
-    const rt = this.def[this.state]; let key = '';
+    const rt = this.rt; let key = '';
     if (!this.drag) for (const an of [rt.a, rt.b, rt.via]) { const m = this.nodes(an[0]).m; key += m[12].toFixed(5) + m[13].toFixed(5) + m[14].toFixed(5) + m[0].toFixed(4) + m[5].toFixed(4) + m[6].toFixed(4); }
     if (!this.drag && this.blend >= 1 && key === this.key) return; this.key = this.blend < 1 ? '' : key;
-    const t = this.target(this.drag ? 'loose' : this.state, this.drag);
+    const t = this.target(this.drag);
     if (this.from && this.blend < 1) {
       const k = this.blend * this.blend * (3 - 2 * this.blend), f = this.from, lift = Math.sin(k * Math.PI) * (this.def.ext ? 0.03 : 0.12);
-      const L = (a, b) => ({ p: Vector3.Lerp(a.p, b.p, k).add(new Vector3(0, lift, 0)), q: Quaternion.Slerp(a.q, b.q, k) });
-      t.A = L(f.A, t.A); t.B = L(f.B, t.B); if (this.def.a === 'mains' || this.def.ext) t.A = this.pose(rt.a);
-      t.pts = t.pts.map((p, i) => { const q = Vector3.Lerp(f.pts[i], p, k); q.y += lift; return q; });
+      const h = (a, b) => lift * Math.min(1, Vector3.Distance(a.p, b.p) / 0.1), hA = h(f.A, t.A), hB = h(f.B, t.B); // un bout resté branché ne bouge pas
+      const L = (a, b, y) => ({ p: Vector3.Lerp(a.p, b.p, k).add(new Vector3(0, y, 0)), q: Quaternion.Slerp(a.q, b.q, k) });
+      t.A = L(f.A, t.A, hA); t.B = L(f.B, t.B, hB);
+      t.pts = t.pts.map((p, i) => { const q = Vector3.Lerp(f.pts[i], p, k); q.y += hA + (hB - hA) * i / SEG; return q; });
       const up = (o, h) => o.p.add(Vector3.Up().applyRotationQuaternion(o.q).scale(h)); t.pts[0] = up(t.A, TOP[this.def.a]); t.pts[SEG] = up(t.B, TOP[this.def.b]);
     }
     this.cur = t; this.plugA.position.copyFrom(t.A.p); this.plugA.rotationQuaternion.copyFrom(t.A.q); this.plugB.position.copyFrom(t.B.p); this.plugB.rotationQuaternion.copyFrom(t.B.q);

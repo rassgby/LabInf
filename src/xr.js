@@ -39,7 +39,7 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
     let best = null; const s = lab.s, add = (d, meta, max, bias = 0) => { if (d < max && (!best || d + bias < best.w)) best = { w: d + bias, meta }; };
     for (const id in lab.parts) { if (lab.held.has(id) || lab.parts[id].seating) continue; const q = lab.parts[id], inv = q.node.computeWorldMatrix(true).clone().invert(); Vector3.TransformCoordinatesToRef(p, inv, tmp); const d = Math.hypot(tmp.x - Math.max(q.lo.x, Math.min(q.hi.x, tmp.x)), tmp.y - Math.max(q.lo.y, Math.min(q.hi.y, tmp.y)), tmp.z - Math.max(q.lo.z, Math.min(q.hi.z, tmp.z))); add(d, { kind: 'part', id }, 0.05, q.size.length() * 0.09); }
     for (const k in lab.screws) { const c = lab.screws[k]; if (c.busy || !s.parts[c.part]) continue; if (h.tool !== 'driver' && !c.thumb) continue; Vector3.TransformCoordinatesToRef(c.pos, lab.parts[c.part].node.getWorldMatrix(), tmp); add(Vector3.Distance(h.tip(), tmp), { kind: 'screw', id: k }, 0.035, -0.03); }
-    if (h.tool === 'hand') for (const k in lab.cables) add(Vector3.Distance(p, lab.cables[k].plugB.position), { kind: 'cable', id: k }, 0.05, -0.012);
+    if (h.tool === 'hand') for (const k in lab.cables) for (const end of R.endsOf(k)) add(Vector3.Distance(p, lab.cables[k].plug(end).position), { kind: 'cable', id: k, end }, 0.05, -0.012);
     if (h.tool === 'hand') for (const k in lab.tools) { const t = lab.tools[k]; if (t.hand || !t.node.isEnabled()) continue; add(Vector3.Distance(p, t.node.getAbsolutePosition().add(k === 'driver' ? new Vector3(0, 0, 0.12).applyRotationQuaternion(Quaternion.Identity()) : Vector3.Zero())), { kind: 'tool', id: k }, 0.075, -0.01); }
     add(Vector3.Distance(p, lab.parts.motherboard.lever.getAbsolutePosition().add(new Vector3(0, lab.s.lever === 'open' ? 0.04 : 0, -0.05))), { kind: 'lever' }, 0.045, -0.015);
     add(Vector3.Distance(p, lab.parts.psu.switch.getAbsolutePosition()), { kind: 'psuSwitch' }, 0.045, -0.02); add(Vector3.Distance(p, lab.case.button.getAbsolutePosition()), { kind: 'power' }, 0.045, -0.02); return best?.meta;
@@ -51,12 +51,13 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   };
   function press(h) {
     if (h.part || h.cab) return; h.closed = true; const p = h.pos(); let far = false, d = nearest(p, h);
-    if (!d) { const ray = h.ray(), r = scene.pickWithRay(ray, (m) => m.isPickable && m.isEnabled() && m.metadata); if (r?.hit && r.distance < 5) { d = r.pickedMesh.metadata; far = true; if (d.kind === 'cy') { if (lab.trace.click(d.id, r.getTextureCoordinates())) pulse(h, 0.5, 40); return; } if (d.kind === 'board') { if (board.click(r.getTextureCoordinates())) { pulse(h, 0.5, 40); lab.audio.tap(); } return; } } }
+    if (!d) { const ray = h.ray(), r = scene.pickWithRay(ray, (m) => m.isPickable && m.isEnabled() && m.metadata); if (r?.hit && r.distance < 5) { d = r.pickedMesh.metadata; if (d.kind === 'cable' && !d.end) d = { ...d, end: lab.cables[d.id].endAt(r.pickedPoint) }; far = true; if (d.kind === 'cy') { if (lab.trace.click(d.id, r.getTextureCoordinates())) pulse(h, 0.5, 40); return; } if (d.kind === 'board') { if (board.click(r.getTextureCoordinates())) { pulse(h, 0.5, 40); lab.audio.tap(); } return; } } }
     if (!d) return; pulse(h, 0.35, 30);
+    if (lab.mode !== 'instruction' && lab.pasteAt(d, h.tool, far ? null : p)) { lab.usePaste(h.tool); return; }
     switch (d.kind) {
       case 'part': if (d.id === 'cpu' && ['paste', 'wipe'].includes(h.tool)) { lab.usePaste(h.tool); return; } if (h.tool !== 'hand') { say('Rangez l’outil (bouton A ou X) pour saisir une pièce.', 'info'); return; }
         if (lab.grab(d.id)) { h.part = d.id; const n = lab.parts[d.id].node; lab.parts[d.id].app = null; if (far) { h.off = null; } else { const inv = h.anchor.computeWorldMatrix(true).clone().invert(); h.off = Matrix.Compose(Vector3.One(), n.rotationQuaternion, n.position).multiply(inv); } } break;
-      case 'screw': lab.tool = h.tool; lab.screw(d.id); break; case 'cable': if (h.tool === 'hand' && lab.grabCable(d.id)) h.cab = d.id; break;
+      case 'screw': lab.tool = h.tool; lab.screw(d.id); break; case 'cable': if (h.tool === 'hand' && lab.grabCable(d.id, d.end)) { h.cab = d.id; h.end = d.end; } break;
       case 'tool': d.id === 'strap' ? lab.strap() : setTool(h, d.id); break; case 'lever': lab.lever(); break; case 'psuSwitch': lab.psuSwitch(); break; case 'power': lab.power(); break;
     }
   }
@@ -65,7 +66,7 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   function slotNear(h) { const n = lab.parts[h.part].node; let b = null; for (const s of lab.freeSlots(h.part)) { const w = lab.slotWorld(s), d = Vector3.Distance(w.p, n.position), a = angle(h.part, n.rotationQuaternion, w.q); if (d < 0.11 && (!b || d < b.d)) b = { s, d, a }; } return b; }
   function release(h) {
     h.closed = false; if (h.part) { const id = h.part, b = slotNear(h); h.part = null; if (b && b.a < 0.9) { if (lab.place(id, b.s)) pulse(h, 0.9, 90); } else if (b) { lab.stats.errors++; say(id.startsWith('ram') || id === 'cpu' ? 'Mauvais sens : regardez le détrompeur et retournez la pièce.' : 'Orientation incorrecte : alignez la pièce avec la silhouette.', 'warn'); lab.audio.error(); lab.toHome(id); } else lab.drop(id); }
-    if (h.cab) { const id = h.cab; h.cab = null; const p = lab.cables[id].cur.B.p, n = lab.portNear(id, (w) => { const d = Vector3.Distance(w.p, p); return d < 0.075 ? d : null; }); if (n && n.k !== id) { lab.releaseCable(id, false); lab.stats.errors++; lab.audio.error(); say(`Ce port attend : ${R.CABLES[n.k].name}.`, 'warn'); } else { lab.releaseCable(id, !!n); if (n) pulse(h, 0.8, 70); } }
+    if (h.cab) { const id = h.cab; h.cab = null; const p = lab.cables[id].cur[h.end === 'a' ? 'A' : 'B'].p, n = lab.portNear(id, h.end, (w) => { const d = Vector3.Distance(w.p, p); return d < 0.075 ? d : null; }); if (n && !n.ok) { lab.releaseCable(id, h.end, false); lab.stats.errors++; lab.audio.error(); say(`Ce port attend : ${R.cableName(n.k, n.end)}.`, 'warn'); } else { lab.releaseCable(id, h.end, !!n); if (n) pulse(h, 0.8, 70); } }
   }
 
   xr.input.onControllerAddedObservable.add((src) => {
@@ -94,7 +95,7 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
         const n = lab.parts[h.part].node; if (h.off) h.off.multiply(h.anchor.getWorldMatrix()).decompose(undefined, n.rotationQuaternion, n.position);
         else { const w = lab.freeSlots(h.part)[0], q = w ? lab.slotWorld(w).q : Quaternion.Identity(), c = new Vector3(); lab.parts[h.part].center.rotateByQuaternionToRef(q, c); const to = h.pos().subtract(c); n.position = Vector3.Lerp(n.position, to, 1 - Math.exp(-dt * 14)); n.rotationQuaternion = Quaternion.Slerp(n.rotationQuaternion, q, 1 - Math.exp(-dt * 14)); if (Vector3.Distance(n.position, to) < 0.006) h.off = Matrix.Compose(Vector3.One(), n.rotationQuaternion, n.position).multiply(h.anchor.getWorldMatrix().clone().invert()); }
         const b = slotNear(h), ok = b && b.a < 0.9 ? b.s : null; if (ok !== h.hot) { h.hot = ok; if (ok) pulse(h, 0.3, 25); } lab.hotSlot(h.part, ok);
-      } else if (h.cab) { const q = lab.cables[h.cab].drag, m = h.anchor.rotationQuaternion.multiply(Quaternion.FromEulerAngles(-H, 0, 0)); q.p = h.pos(); q.q = m; const n = lab.portNear(h.cab, (w) => { const d = Vector3.Distance(w.p, q.p); return d < 0.06 ? d : null; }); if (n?.k === h.cab) { const w = lab.cables[h.cab].portPose(); q.p = w.p.add(Vector3.Up().applyRotationQuaternion(w.q).scale(0.015)); q.q = w.q; if (!h.hot) pulse(h, 0.3, 25); h.hot = true; } else h.hot = false; }
+      } else if (h.cab) { const q = lab.cables[h.cab].drag, m = h.anchor.rotationQuaternion.multiply(Quaternion.FromEulerAngles(-H, 0, 0)); q.p = h.pos(); q.q = m; const n = lab.portNear(h.cab, h.end, (w) => { const d = Vector3.Distance(w.p, q.p); return d < 0.06 ? d : null; }); if (n?.ok) { const w = lab.cables[h.cab].portPose(h.end); q.p = w.p.add(Vector3.Up().applyRotationQuaternion(w.q).scale(0.015)); q.q = w.q; if (!h.hot) pulse(h, 0.3, 25); h.hot = true; } else h.hot = false; }
       else hover = nearest(h.pos(), h) || hover;
     }
     controls.setHover(hover);

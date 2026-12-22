@@ -114,13 +114,13 @@ export class Lab {
     for (const t of [...this.tweens]) { t.t += dt; const k = Math.min(1, t.t / t.dur); t.f(k); if (k >= 1) { this.tweens.delete(t); t.done?.(); } }
     const on = this.s.power && this.boot?.spin; this.rot += ((on ? 1 : 0) - this.rot) * Math.min(1, dt * (on ? 1.6 : 0.8)); this.audio.fan(this.rot);
     const sp = (p, v) => this.parts[p].rotors.forEach((r) => (r.rotation.y += v * dt * this.rot));
-    if (this.rot > 0.002) { const c = this.s.cables, d = this.s.defects, P = this.s.parts; if (P.cooler && c.cpuFan && !d.cooler) sp('cooler', 32); if (P.fan && c.sysFan) sp('fan', 24); if (c.frontFan) this.case.rotors.forEach((r) => (r.rotation.y += 24 * dt * this.rot)); if (P.gpu && c.pcie) sp('gpu', 20); if (P.psu) sp('psu', 14); }
+    if (this.rot > 0.002) { const c = this.s.cables, d = this.s.defects, P = this.s.parts; if (P.cooler && c.cpuFan && !d.cooler) sp('cooler', 32); if (P.fan && c.sysFan) sp('fan', 24); if (c.frontFan) this.case.rotors.forEach((r) => (r.rotation.y += 24 * dt * this.rot)); if (P.gpu && R.linked(this.s, 'pcie')) sp('gpu', 20); if (P.psu) sp('psu', 14); }
     const rgb = this.rot * 1.0, t = performance.now() / 1000; M.rgb.emissiveIntensity = rgb * 2.6; M.bladeRgb.emissiveIntensity = rgb * 0.35; M.powerLed.emissiveIntensity = this.s.power ? 3 : 0;
     M.rgb.emissiveColor.copyFromFloats(0.06 + 0.05 * Math.sin(t * 0.5), 0.5 + 0.12 * Math.sin(t * 0.37 + 1), 1);
     for (const k in this.parts.motherboard.leds) this.parts.motherboard.leds[k].emissiveIntensity = this.s.power && this.boot?.led === k ? 5 : 0;
     const lt = this.s.lever === 'open' ? 1 : 0; this.leverT += Math.sign(lt - this.leverT) * Math.min(Math.abs(lt - this.leverT), dt * 1.8); const a = ease(Math.min(1, this.leverT * 1.6)), b = ease(Math.max(0, this.leverT * 1.6 - 0.6)); this.parts.motherboard.lever.rotation.x = a * 2.05; this.parts.motherboard.plate.rotation.x = b * 1.95;
     this.parts.psu.switch.rotation.z = this.s.psuSwitch ? 0.16 : -0.16;
-    if (this.markT) { const p = this.targetPos(this.markT); if (p) { this.marker.setEnabled(true); this.marker.position.set(p.x, p.y + 0.012 + Math.abs(Math.sin(t * 3)) * 0.018, p.z); } else this.marker.setEnabled(false); } else this.marker.setEnabled(false);
+    if (this.markT) { const p = this.targetPos(this.markT); if (p) { this.marker.setEnabled(true); this._point(p, 0.012 + Math.abs(Math.sin(t * 3)) * 0.018); } else this.marker.setEnabled(false); } else this.marker.setEnabled(false);
     for (const c of Object.values(this.cables)) c.update(dt);
     for (const p of Object.values(this.parts)) if (p.remote) { const k = 1 - Math.exp(-dt * 12); Vector3.LerpToRef(p.node.position, p.remote.p, k, p.node.position); Quaternion.SlerpToRef(p.node.rotationQuaternion, p.remote.q, k, p.node.rotationQuaternion); }
   }
@@ -131,10 +131,10 @@ export class Lab {
 
   // ------------------------------------------------------------ état -> 3D
   applyAll() {
-    this.tweens.clear(); this.held.clear(); this.hideGhosts(); const s = this.s, c = s.upright ? UPRIGHT : LYING; this.caseNode.position.copyFrom(c.p); this.caseNode.rotationQuaternion.copyFrom(c.q);
+    this.tweens.clear(); this.pasting = false; this.held.clear(); this.hideGhosts(); const s = this.s, c = s.upright ? UPRIGHT : LYING; this.caseNode.position.copyFrom(c.p); this.caseNode.rotationQuaternion.copyFrom(c.q);
     for (const id of ['motherboard', ...Object.keys(this.parts).filter((k) => k !== 'motherboard')]) { this.parts[id].tw = null; const n = this.parts[id].node; n.setParent(null); n.scaling.setAll(1); if (s.parts[id]) this._seat(id, s.parts[id]); else { n.position.copyFrom(this.home[id].p); n.rotationQuaternion.copyFrom(this.home[id].q); } }
     for (const k in this.screws) this._screwPose(k);
-    for (const k in this.cables) this.cables[k].set(s.cables[k] ? 'conn' : 'loose', true);
+    for (const k in this.cables) this.cables[k].set(s.far[k], s.cables[k], true);
     for (const k in this.tools) this._toolHome(k); this.tools.strap.node.setEnabled(!s.strap); this.leverT = s.lever === 'open' ? 1 : 0; this.refresh();
   }
   _seat(id, slot) { const n = this.parts[id].node, [h, p] = SLOT_POSE[slot]; n.parent = this.nodeOf(h); n.position.copyFrom(v3(p)); n.rotationQuaternion.copyFrom(Quaternion.Identity()); n.scaling.setAll(1); }
@@ -149,6 +149,12 @@ export class Lab {
 
   // ------------------------------------------------------------ messages
   fail(r) { if (r.danger) this.stats.errors++; else this.stats.errors += 0.34; this.audio.error(); this.emit('msg', r.reason, r.danger ? 'danger' : 'warn'); if (r.target && this.mode !== 'examen') { this.flash = r.target; this.mark(r.target, 2.6); } return false; }
+  /** Flèche posée « au-dessus » de la cible à l'écran, quel que soit l'angle, et de taille constante quand on zoome : elle ne la cache jamais */
+  _point(p, gap) {
+    const c = this.scene.activeCamera, m = this.marker, d = Vector3.Up(); let k = 1;
+    if (c && !/XR/i.test(c.getClassName())) { d.copyFrom(c.getDirection(Vector3.Up()).add(c.getDirection(Vector3.Backward()).scale(0.45)).normalize()); k = Math.max(0.18, Math.min(1.1, Vector3.Distance(p, c.globalPosition) * c.fov * 1.4)); }
+    m.scaling.setAll(k); m.rotationQuaternion = Quaternion.FromUnitVectorsToRef(Vector3.Up(), d, m.rotationQuaternion || new Quaternion()); p.addToRef(d.scale(gap * k), m.position);
+  }
   mark(t, dur) { this.markT = t; clearTimeout(this._mt); if (dur) this._mt = setTimeout(() => { this.markT = this.guideT || null; }, dur * 1000); }
   setGuide(t) { this.guideT = t; clearTimeout(this._mt); this.markT = t; }
   targetPos(t) {
@@ -156,7 +162,7 @@ export class Lab {
     switch (t.kind) {
       case 'part': return this.held.has(t.id) ? null : top(t.id);
       case 'screw': { const c = this.screws[t.id]; return this.s.parts[c.part] ? Vector3.TransformCoordinates(c.pos, this.parts[c.part].node.getWorldMatrix()) : null; }
-      case 'cable': return this.cables[t.id].plugB.position.add(new Vector3(0, 0.03, 0));
+      case 'cable': return this.cables[t.id].plug(t.end || R.missingEnd(this.s, t.id) || R.nextOff(this.s, t.id)).position.add(new Vector3(0, 0.03, 0));
       case 'lever': return this.parts.motherboard.lever.getAbsolutePosition().add(new Vector3(0, 0.01, 0));
       case 'psuSwitch': return this.parts.psu.switch.getAbsolutePosition().add(new Vector3(0, 0.015, 0));
       case 'power': return this.case.button.getAbsolutePosition().add(new Vector3(0, 0.012, 0));
@@ -222,21 +228,33 @@ export class Lab {
   _driverAt(p, q) { const t = this.tools.driver; if (t.hand) return; clearTimeout(this._df); t.node.position.copyFrom(p); t.node.rotationQuaternion.copyFrom(q); }
   _driverFree() { clearTimeout(this._df); this._df = setTimeout(() => this._toolHome('driver'), 500); }
 
-  cable(id, drag) { // bascule branché / débranché
-    const r = R.canCable(this.s, id); if (!r.ok) return this.fail(r); if (r.warn) { this.stats.errors++; this.emit('msg', r.warn, 'warn'); }
-    this.s.cables[id] = !this.s.cables[id]; const c = this.cables[id]; c.set(this.s.cables[id] ? 'conn' : 'loose'); this.audio[this.s.cables[id] ? 'plug' : 'unplug'](); this.emit('done', 'cable', id); this.changed(); return true;
+  cable(id, end = 'b') { // branche ou débranche un seul bout
+    const r = R.canCable(this.s, id, end); if (!r.ok) return this.fail(r); if (r.warn) { this.stats.errors++; this.emit('msg', r.warn, 'warn'); }
+    const on = !R.plugged(this.s, id, end); R.setEnd(this.s, id, end, on); this.cables[id].set(this.s.far[id], this.s.cables[id]); this.audio[on ? 'plug' : 'unplug'](); this.emit('done', 'cable', id);
+    const o = end === 'a' ? 'b' : 'a'; if (!on && !this.steps() && R.CABLES[id].a && R.plugged(this.s, id, o)) this.emit('msg', `Un bout est débranché. Il reste l’autre : ${R.sideName(id, o)}.`, 'info'); this.changed(); return true;
   }
-  grabCable(id) { if (this.s.cables[id]) { if (!this.cable(id)) return false; } this.cables[id].drag = { p: this.cables[id].plugB.position.clone(), q: this.cables[id].plugB.rotationQuaternion.clone() }; this.heldCable = id; this.emit('holdCable', id); return true; }
-  releaseCable(id, on) { const c = this.cables[id]; this.heldCable = null; const st = c.cur; c.drag = null; c.cur = st; if (on && R.canCable(this.s, id).ok) { this.cable(id); return; } if (on) this.fail(R.canCable(this.s, id)); c.state = null; c.set('loose'); this.emit('change'); }
+  grabCable(id, end = 'b') { if (R.plugged(this.s, id, end) && !this.cable(id, end)) return false; const n = this.cables[id].plug(end); this.cables[id].drag = { end, p: n.position.clone(), q: n.rotationQuaternion.clone() }; this.heldCable = id; this.emit('holdCable', id); return true; }
+  releaseCable(id, end, on) { const c = this.cables[id]; this.heldCable = null; const st = c.cur; c.drag = null; c.cur = st; const r = R.canCable(this.s, id, end); if (on && r.ok) { this.cable(id, end); return; } if (on) this.fail(r); c.state = null; c.set(this.s.far[id], this.s.cables[id]); this.emit('change'); }
   /** Port le plus proche d'un point, pour un connecteur donné ; signale les mauvais ports */
-  portNear(id, test) { let best = null; for (const k in this.cables) { const L = CABLE_DEF[k].conn.b[0]; if (L !== 'case' && !this.s.parts[L]) continue; if (this.s.cables[k]) continue; const d = test(this.cables[k].portPose()); if (d != null && (!best || d < best.d)) best = { k, d }; } return best; }
+  portNear(id, end, test) {
+    let best = null; for (const k in this.cables) for (const e of R.endsOf(k)) {
+      const L = CABLE_DEF[k].conn[e][0]; if (this.parts[L] && !this.s.parts[L] || R.plugged(this.s, k, e)) continue; const ok = k === id && e === end, d = test(this.cables[k].portPose(e)); if (d == null) continue;
+      const w = ok ? d * 0.5 : d; if (!best || w < best.w) best = { k, end: e, ok, w }; // les ports de l'alimentation se touchent presque : le bon a la priorité
+    } return best;
+  }
 
   lever() { const r = R.canLever(this.s); if (!r.ok) return this.fail(r); this.s.lever = this.s.lever === 'open' ? 'closed' : 'open'; this.audio.lever(); this.emit('done', 'lever'); this.changed(); return true; }
+  /** L'outil en main (chiffon, pâte) a-t-il quelque chose à faire là où on touche ? Le cadre du socket et le tour du processeur comptent : la cible est petite */
+  pasteAt(d, tool, point) {
+    const s = this.s, c = this.parts.cpu; if (!(tool === 'wipe' ? s.paste !== 'none' : tool === 'paste' && s.paste !== 'fresh') || s.parts.cooler || this.held.has('cpu')) return false;
+    if (d?.kind === 'part' && d.id === 'cpu') return true; if (tool === 'paste' && s.lever === 'open') return false; if (d?.kind === 'lever' && s.parts.cpu) return true;
+    return !!point && Vector3.Distance(point, Vector3.TransformCoordinates(c.center, c.node.computeWorldMatrix(true))) < 0.036;
+  }
   usePaste(tool) {
-    const r = R.canPaste(this.s, tool); if (!r.ok) return this.fail(r); const cpu = this.parts.cpu.node, t = this.tools[tool]; const w = () => Vector3.TransformCoordinates(new Vector3(0, 0.0052, 0), cpu.computeWorldMatrix(true));
-    const act = () => { this.s.paste = tool === 'wipe' ? 'none' : 'fresh'; this.emit('done', tool); this.changed(); };
+    if (this.pasting) return false; const r = R.canPaste(this.s, tool); if (!r.ok) return this.fail(r); const cpu = this.parts.cpu.node, t = this.tools[tool]; const w = () => Vector3.TransformCoordinates(new Vector3(0, 0.0052, 0), cpu.computeWorldMatrix(true));
+    const act = () => { this.pasting = false; this.s.paste = tool === 'wipe' ? 'none' : 'fresh'; this.emit('done', tool); this.changed(); };
     if (t.hand) { this.audio.squish(); act(); return true; }
-    const n = t.node, a = n.position.clone(), qa = n.rotationQuaternion.clone(), qb = tool === 'wipe' ? Quaternion.Identity() : E([0.35, 0, 0.25]); this.audio.squish();
+    const n = t.node, a = n.position.clone(), qa = n.rotationQuaternion.clone(), qb = tool === 'wipe' ? Quaternion.Identity() : E([0.35, 0, 0.25]); this.audio.squish(); this.pasting = true;
     this.tween(0.5, (k) => { const e = ease(k); Vector3.LerpToRef(a, w(), e, n.position); n.position.y += Math.sin(e * Math.PI) * 0.12; Quaternion.SlerpToRef(qa, qb, e, n.rotationQuaternion); }, () => this.tween(0.8, (k) => { const p = w(); if (tool === 'wipe') { p.x += Math.sin(k * 22) * 0.008; p.z += Math.cos(k * 15) * 0.006; } n.position.copyFrom(p); }, () => { act(); this.tween(0.5, (k) => { const e = ease(k); Vector3.LerpToRef(w(), t.home.p, e, n.position); n.position.y += Math.sin(e * Math.PI) * 0.12; Quaternion.SlerpToRef(qb, t.home.q, e, n.rotationQuaternion); }, () => this._toolHome(tool)); })); return true;
   }
   setTool(id) { if (id === 'strap') return this.strap(); this.tool = id; this.audio.tap(); this.emit('tool', id); }
@@ -248,7 +266,7 @@ export class Lab {
 
   // ------------------------------------------------------------ gestes des autres participants
   applyRemote(d, live) {
-    const s = this.s, by = { p: [], s: [], c: [], d: [], a: [] }, one = {}; for (const k in d) { const i = k.indexOf('.'); if (i > 0 && by[k.slice(0, i)]) by[k.slice(0, i)].push([k.slice(i + 1), d[k]]); else one[k] = d[k]; }
+    const s = this.s, by = { p: [], s: [], c: [], e: [], d: [], a: [] }, one = {}; for (const k in d) { const i = k.indexOf('.'); if (i > 0 && by[k.slice(0, i)]) by[k.slice(0, i)].push([k.slice(i + 1), d[k]]); else one[k] = d[k]; }
     for (const [id, v] of by.d) { if (v == null) delete s.defects[id]; else s.defects[id] = v; }
     for (const [id, v] of by.a) this.parts[id].dropped = typeof v === 'string' ? { p: new Vector3(...v.split(',').map(Number)) } : null;
     if ('upright' in one && one.upright !== s.upright) { s.upright = !!one.upright; if (live) this._tilt(); else { const c = s.upright ? UPRIGHT : LYING; this.caseNode.position.copyFrom(c.p); this.caseNode.rotationQuaternion.copyFrom(c.q); } }
@@ -258,7 +276,7 @@ export class Lab {
       else if (live) { p.remote = null; const w = this.slotWorld(slot), app = this.approach(slot).reverse(); if (Vector3.Distance(p.node.position, w.p) < 0.1) app.length = 0; p.seating = true; this.move(id, [...app, w.p], w.q, 0.6, () => { p.seating = false; if (s.parts[id] === slot) this._seat(id, slot); this.audio.click(id); }); } else this._seat(id, slot);
     }
     for (const [k, v] of by.s) { s.screws[k] = !!v; if (!this.screws[k].busy) this._screwPose(k); } if (live && by.s.length) this.audio.ratchet();
-    for (const [k, v] of by.c) { s.cables[k] = !!v; this.cables[k].drag = null; this.cables[k].set(v ? 'conn' : 'loose', !live); } if (live && by.c.length) this.audio.plug();
+    for (const [end, l] of [['a', by.e], ['b', by.c]]) for (const [k, v] of l) if (R.CABLES[k]?.[end]) R.setEnd(s, k, end, v); for (const k of new Set([...by.c, ...by.e].map((x) => x[0]))) if (this.cables[k]) { this.cables[k].drag = null; this.cables[k].set(s.far[k], s.cables[k], !live); } if (live && by.c.length + by.e.length) this.audio.plug();
     if ('lever' in one) { s.lever = one.lever === 'open' ? 'open' : 'closed'; if (live) this.audio.lever(); } if ('paste' in one) s.paste = String(one.paste); if ('psuSwitch' in one) { s.psuSwitch = !!one.psuSwitch; if (live) this.audio.rocker(); }
     if ('power' in one && !!one.power !== s.power) { if (one.power) this._power(); else this.off(); } this.refresh();
   }
@@ -284,7 +302,7 @@ export class Lab {
   start(mode, fid) {
     this.off(); this.mode = mode; this.boot = null; this.fault = null; this.finished = false; this.s = R.createState(!['montage', 'examen'].includes(mode)); this.stats = { errors: 0, esd: 0, hints: 0, t0: performance.now() }; for (const p of Object.values(this.parts)) { p.esd = false; p.dropped = null; p.remote = null; }
     if (mode === 'panne') { const f = R.FAULTS.find((x) => x.id === fid) || R.FAULTS[0]; this.lastFault = f.id; this.fault = f; f.set(this.s); }
-    if (mode === 'instruction') { const s = this.s; s.upright = false; s.paste = 'none'; for (const p of ['panel', 'cooler', 'gpu']) { s.parts[p] = null; R.SCREW_IDS.filter((k) => k.startsWith(p + ':')).forEach((k) => (s.screws[k] = false)); } for (const k of ['cord', 'hdmi', 'pcie', 'cpuFan']) s.cables[k] = false; s.psuSwitch = false; }
+    if (mode === 'instruction') { const s = this.s; s.upright = false; s.paste = 'none'; for (const p of ['panel', 'cooler', 'gpu']) { s.parts[p] = null; R.SCREW_IDS.filter((k) => k.startsWith(p + ':')).forEach((k) => (s.screws[k] = false)); } for (const k of ['cord', 'hdmi', 'pcie', 'cpuFan']) s.cables[k] = false; s.far.pcie = false; s.psuSwitch = false; }
     this.setGuide(null); this.setTool('hand'); this.applyAll(); this.emit('start', mode);
   }
   steps() { return this.mode === 'demontage' ? R.DISASSEMBLE : this.mode === 'montage' ? R.ASSEMBLE : null; }

@@ -291,7 +291,8 @@ function psu(root) {
   for (const s of [-1, 1]) { g.box(M.plastic, [0.004, 0.0015, 0.027], [X - 0.0008, 0.053 + s * 0.0168, -0.017], { c: '#0d0e0f' }); g.box(M.plastic, [0.004, 0.035, 0.0015], [X - 0.0008, 0.053, -0.017 + s * 0.0138], { c: '#0d0e0f' }); }
   // plaque des sorties modulaires
   const Y = w / 2; g.box(M.plastic, [0.0016, 0.13, 0.066], [Y + 0.0004, 0, 0], { c: '#101214' });
-  miniFit(g, Y + 0.0005, -0.034, 0.018, 12, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.012, 0.018, 4, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.04, 0.018, 4, [0, 0, -H]); miniFit(g, Y + 0.0005, -0.045, -0.012, 3, [0, 0, -H]); miniFit(g, Y + 0.0005, -0.015, -0.012, 3, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.04, -0.012, 4, [0, 0, -H]);
+  // une rangée par câble, toutes au bord : boîtier couché, chaque fiche se voit et s'attrape du dessus
+  miniFit(g, Y + 0.0005, 0.046, 0.026, 4, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.046, 0.009, 4, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.046, -0.008, 3, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.035, -0.025, 12, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.012, 0.026, 4, [0, 0, -H]); miniFit(g, Y + 0.0005, 0.012, -0.008, 3, [0, 0, -H]);
   g.quad(M.psuLabel, [0.13, 0.078], [0, h / 2 + 0.0002, 0]); g.quad(M.psuSide, [0.13, 0.06], [0, 0, d / 2 + 0.0002], { r: [H, 0, 0] });
   const p = finish('psu', g, node); p.meshes.push(...f.meshes); p.rotors.push(f.rotor);
   const sw = new TransformNode('psuSwitch', scene); sw.parent = node; sw.position.set(X + 0.0005, 0.0535, 0.018);
@@ -334,12 +335,13 @@ function panel(root) {
 
 // ------------------------------------------------------------------ BOÎTIER
 function chassis(root) {
-  const g = new Geo(), c = '#2b2f33', c2 = '#383d42';
+  const g = new Geo(), c = '#2b2f33', c2 = '#4a5057'; // plateau gris moyen : l’intérieur reste lisible une fois les pièces sorties
+  const wall = { bottom: new Geo(), top: new Geo(), front: new Geo(), rear: new Geo() }; // parois séparées : voir cutaway.js
   const W = 0.45, D = 0.47, HH = 0.219;
   g.box(M.paint, [W, 0.0015, D], [0, 0.0008, 0], { c });
-  g.box(M.paint, [W, HH, 0.0015], [0, HH / 2, D / 2 - 0.0008], { c }); g.box(M.paint, [W, HH, 0.0015], [0, HH / 2, -D / 2 + 0.0008], { c });
+  wall.top.box(M.paint, [W, HH, 0.0015], [0, HH / 2, D / 2 - 0.0008], { c }); wall.bottom.box(M.paint, [W, HH, 0.0015], [0, HH / 2, -D / 2 + 0.0008], { c });
   // grille supérieure
-  g.poly(M.paint, rect(-W / 2, 0, W / 2, HH), [], 0.001, [0, 0, D / 2 + 0.0002], { c, r: [-H, 0, 0] });
+  wall.top.poly(M.paint, rect(-W / 2, 0, W / 2, HH), [], 0.001, [0, 0, D / 2 + 0.0002], { c, r: [-H, 0, 0] });
   // plateau carte mère avec passages de câbles
   g.poly(M.paint, rect(-0.2205, -0.137, 0.178, 0.234), [rect(0.038, 0.04, 0.062, 0.13), rect(0.038, -0.09, 0.062, 0.02), rect(-0.19, 0.2125, -0.13, 0.23), rect(-0.14, 0.075, -0.06, 0.165), rect(-0.06, 0.2125, 0.02, 0.23)], 0.0012, [0, 0.0262, 0], { c: c2 });
   for (const [z0, z1] of [[0.04, 0.13], [-0.09, 0.02]]) g.poly(M.rubber, rect(0.036, z0 - 0.002, 0.064, z1 + 0.002), [rect(0.041, z0 + 0.004, 0.059, z1 - 0.004)], 0.003, [0, 0.0277, 0], { c: '#0c0d0e' });
@@ -347,11 +349,11 @@ function chassis(root) {
   // face arrière découpée : (y, z)
   const pci = Array.from({ length: 7 }, (_, i) => 0.0325 - i * 0.02032);
 
-  g.poly(M.paint, rect(0, -D / 2, HH, D / 2), [rect(0.0308, 0.0405, 0.0762, 0.1965), circle(0.143, 0.13, 0.0565, 56), ...pci.map((z) => rect(0.043, z - 0.0062, 0.149, z + 0.0062)), [[0.0515, -0.2255], [0.1685, -0.2255], [0.1825, -0.2115], [0.1825, -0.1565], [0.1685, -0.1425], [0.0515, -0.1425], [0.0375, -0.1565], [0.0375, -0.2115]]], 0.0014, [-W / 2 + 0.0008, 0, 0], { c, r: [0, 0, H] });
+  wall.rear.poly(M.paint, rect(0, -D / 2, HH, D / 2), [rect(0.0308, 0.0405, 0.0762, 0.1965), circle(0.143, 0.13, 0.0565, 56), ...pci.map((z) => rect(0.043, z - 0.0062, 0.149, z + 0.0062)), [[0.0515, -0.2255], [0.1685, -0.2255], [0.1825, -0.2115], [0.1825, -0.1565], [0.1685, -0.1425], [0.0515, -0.1425], [0.0375, -0.1565], [0.0375, -0.2115]]], 0.0014, [-W / 2 + 0.0008, 0, 0], { c, r: [0, 0, H] });
   // équerres libres, retour pour vis
-  pci.forEach((z, i) => { if (i !== 1 && i !== 2) { g.box(M.paint, [0.0012, 0.112, 0.0185], [-0.2215, 0.097, z], { c: '#2c3034' }); } });
+  pci.forEach((z, i) => { if (i !== 1 && i !== 2) { wall.rear.box(M.paint, [0.0012, 0.112, 0.0185], [-0.2215, 0.097, z], { c: '#2c3034' }); } });
   g.box(M.paint, [0.012, 0.0016, 0.15], [-0.2175, 0.1535, -0.028], { c });
-  for (let i = 1; i < 6; i++) g.torus(M.chrome, i * 0.021, 0.0013, [-0.2246, 0.143, 0.13], { ax: 'x', c: '#3b4046', t: 40 }); for (let i = 0; i < 2; i++) g.box(M.chrome, [0.0014, 0.116, 0.0014], [-0.2242, 0.143, 0.13], { c: '#3b4046', r: [i * H + PI / 4, 0, 0] });
+  for (let i = 1; i < 6; i++) wall.rear.torus(M.chrome, i * 0.021, 0.0013, [-0.2246, 0.143, 0.13], { ax: 'x', c: '#3b4046', t: 40 }); for (let i = 0; i < 2; i++) wall.rear.box(M.chrome, [0.0014, 0.116, 0.0014], [-0.2242, 0.143, 0.13], { c: '#3b4046', r: [i * H + PI / 4, 0, 0] });
   // ouverture : rebords
   g.box(M.paint, [W, 0.0016, 0.012], [0, HH - 0.001, D / 2 - 0.006], { c }); g.box(M.paint, [W, 0.0016, 0.012], [0, HH - 0.001, -D / 2 + 0.006], { c }); g.box(M.paint, [0.012, 0.0016, D], [0.2, HH - 0.001, 0], { c });
   // cage disque
@@ -359,23 +361,24 @@ function chassis(root) {
   g.box(M.paint, [0.145, 0.0012, 0.034], [0.1025, 0.028, -0.185], { c: c2 });
   for (const z of [-0.2275, -0.1405]) g.box(M.rubber, [0.09, 0.006, 0.004], [-0.15, 0.031, z], { c: '#0c0d0e' });
   // support façade : cadre ventilateurs
-  g.poly(M.paint, rect(0, -D / 2, HH, D / 2), [circle(0.12, 0.13, 0.057, 48), circle(0.12, 0.004, 0.057, 48)], 0.0012, [0.206, 0, 0], { c, r: [0, 0, H] });
+  wall.front.poly(M.paint, rect(0, -D / 2, HH, D / 2), [circle(0.12, 0.13, 0.057, 48), circle(0.12, 0.004, 0.057, 48)], 0.0012, [0.206, 0, 0], { c, r: [0, 0, H] });
   // façade
-  const X = 0.225; g.push([X, HH / 2, 0], [0, 0, -H]); // plan : x local = -y, z = z, normale +X
-  g.quad(M.grille, [HH - 0.02, D - 0.02], [0, 0.006, 0]); { const u = g.b.get(M.grille).uvs; for (let i = 0; i < u.length; i += 2) { u[i] *= HH; u[i + 1] *= D; } }
-  g.box(M.plastic, [HH, 0.012, 0.012], [0, 0.002, D / 2 - 0.006], { c, b: 0.003 }); g.box(M.plastic, [HH, 0.012, 0.012], [0, 0.002, -D / 2 + 0.006], { c, b: 0.003 }); g.box(M.plastic, [0.012, 0.012, D], [HH / 2 - 0.006, 0.002, 0], { c, b: 0.003 }); g.box(M.plastic, [0.012, 0.012, D], [-HH / 2 + 0.006, 0.002, 0], { c, b: 0.003 });
-  g.pop();
+  const X = 0.225; wall.front.push([X, HH / 2, 0], [0, 0, -H]); // plan : x local = -y, z = z, normale +X
+  wall.front.quad(M.grille, [HH - 0.02, D - 0.02], [0, 0.006, 0]); { const u = wall.front.b.get(M.grille).uvs; for (let i = 0; i < u.length; i += 2) { u[i] *= HH; u[i + 1] *= D; } }
+  wall.front.box(M.plastic, [HH, 0.012, 0.012], [0, 0.002, D / 2 - 0.006], { c, b: 0.003 }); wall.front.box(M.plastic, [HH, 0.012, 0.012], [0, 0.002, -D / 2 + 0.006], { c, b: 0.003 }); wall.front.box(M.plastic, [0.012, 0.012, D], [HH / 2 - 0.006, 0.002, 0], { c, b: 0.003 }); wall.front.box(M.plastic, [0.012, 0.012, D], [-HH / 2 + 0.006, 0.002, 0], { c, b: 0.003 });
+  wall.front.pop();
   // pieds
-  for (const x of [-0.17, 0.17]) for (const y of [0.03, 0.19]) g.box(M.rubber, [0.05, 0.022, 0.014], [x, y, -D / 2 - 0.007], { c: '#101214', b: 0.003 });
+  for (const x of [-0.17, 0.17]) for (const y of [0.03, 0.19]) wall.bottom.box(M.rubber, [0.05, 0.022, 0.014], [x, y, -D / 2 - 0.007], { c: '#101214', b: 0.003 });
   // connectique façade (dessus)
   g.box(M.plastic, [0.012, 0.11, 0.003], [0.2, 0.11, D / 2 + 0.0008], { c: '#0f1113' }); for (const y of [0.09, 0.11]) g.box(M.plastic, [0.0058, 0.0132, 0.0006], [0.2, y, D / 2 + 0.0025], { c: '#1467c9', b: 0 });
   const f = [0.13, 0.004].map((z, i) => fan(g, 'front' + i, root, [0.1925, 0.12, z], [0, 0, H], { rgb: true, meta: { kind: 'case' } }));
-  const meshes = g.build('case', root, scene, { kind: 'case' });
+  const meshes = g.build('case', root, scene, { kind: 'case' }), walls = {};
+  for (const k in wall) meshes.push(...(walls[k] = wall[k].build('case_' + k, root, scene, { kind: 'case' })));
   // bouton d'allumage
   const bn = new TransformNode('powerBtn', scene); bn.parent = root; bn.position.set(0.2, 0.18, D / 2 + 0.002);
   const b = new Geo(); b.cyl(M.anod, 0.0165, 0.004, [0, 0, 0], { ax: 'z', c: '#b9bfc4', t: 32 }); b.torus(M.powerLed, 0.018, 0.0014, [0, 0, 0.001], { ax: 'z', t: 32 }); b.box(M.ghostHit, [0.034, 0.034, 0.02], [0, 0, 0.004], { b: 0 });
   const bm = b.build('powerBtn', bn, scene, { kind: 'power' });
-  return { meshes, rotors: f.map((q) => q.rotor), button: bn, buttonMeshes: bm };
+  return { meshes, walls, rotors: f.map((q) => q.rotor), button: bn, buttonMeshes: bm };
 }
 
 // ------------------------------------------------------------------ étiquettes
@@ -403,7 +406,7 @@ function labels() {
     const cols = ['+3.3V', '+5V', '+12V', '-12V', '+5Vsb'], a = ['20 A', '20 A', '62.5 A', '0.3 A', '3 A']; c.strokeStyle = '#17191c'; c.lineWidth = 3; c.strokeRect(40, 240, 1220, 230); cols.forEach((s, i) => { c.strokeRect(40 + i * 244, 240, 244, 230); T(s, 162 + i * 244, 295, 44, { a: 'center', w: 800 }); T(a[i], 162 + i * 244, 390, 40, { a: 'center', w: 500 }); });
     T('PUISSANCE TOTALE 750 W', 40, 525, 46, { w: 800 }); c.fillStyle = '#c9a227'; c.beginPath(); c.arc(1130, 630, 105, 0, 7); c.fill(); T('80 PLUS', 1130, 612, 40, { a: 'center', w: 800 }); T('GOLD', 1130, 656, 44, { a: 'center', w: 800 });
     c.fillStyle = '#f2c21a'; c.beginPath(); c.moveTo(40, 740); c.lineTo(110, 610); c.lineTo(180, 740); c.fill(); T('!', 110, 700, 90, { a: 'center', w: 800 }); T('DANGER : ne pas ouvrir.', 210, 655, 36, { w: 800 }); T('Tensions dangereuses à l’intérieur.', 210, 705, 32, { w: 500 });
-  });
+  }, { r: 0.95 });
   M.psuSide = label('psuS', 1300, 600, (c, w, h) => { c.fillStyle = '#1b1e21'; c.fillRect(0, 0, w, h); txt(c, 'VOLTA', w / 2, h / 2 - 40, 230, { a: 'center', w: 800, c: '#d8dde1', ls: 24 }); txt(c, '750 W  GOLD', w / 2, h / 2 + 120, 70, { a: 'center', c: '#c9a227', ls: 10 }); });
   M.swLabel = label('swL', 128, 184, (c, w, h) => { c.fillStyle = '#15171a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(60, 26, 8, 48); c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.arc(64, 132, 22, 0, 7); c.stroke(); });
   M.hddLabel = label('hddL', 1000, 830, (c, w, h) => { c.fillStyle = '#eef0f0'; c.fillRect(0, 0, w, h); c.fillStyle = '#0f5f8f'; c.fillRect(0, 0, w, 210); txt(c, 'GRANIT', 45, 90, 118, { w: 800 }); txt(c, 'Disque dur 3,5 pouces', 48, 168, 40, { w: 500 }); const T = (s, y, z, q) => txt(c, s, 45, y, z, { c: '#15181b', w: q || 500 }); T('4 To', 310, 140, 800); T('7200 tr/min · 256 Mo cache · SATA 6 Gb/s', 420, 38); T('5 V 0.60 A   12 V 0.75 A', 480, 38); T('S/N  GRN4T-88K2-07F1', 540, 38); barcode(c, 45, 590, 620, 110, 77); T('Ne pas ouvrir : garantie annulée', 760, 32); });

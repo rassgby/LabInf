@@ -26,18 +26,31 @@ export const SCREWS = { panel: 2, motherboard: 9, cooler: 2, ssd: 1, gpu: 2, psu
 export const SCREW_IDS = Object.entries(SCREWS).flatMap(([p, n]) => Array.from({ length: n }, (_, i) => `${p}:${i}`));
 
 export const CABLES = {
-  atx: { name: 'Câble ATX 24 broches', links: ['psu', 'motherboard'], role: 'Alimentation principale de la carte mère (3,3 V, 5 V, 12 V, veille).' },
-  eps: { name: 'Câble CPU 8 broches (EPS 12V)', links: ['psu', 'motherboard'], role: 'Alimentation 12 V dédiée au processeur. Sans lui, pas de démarrage.' },
-  pcie: { name: 'Câble PCIe 8 broches', links: ['psu', 'gpu'], role: 'Alimentation supplémentaire de la carte graphique (150 W).' },
-  sataP: { name: 'Câble d’alimentation SATA', links: ['psu', 'hdd'], role: 'Alimente le disque dur.' },
-  sataD: { name: 'Câble de données SATA', links: ['motherboard', 'hdd'], role: 'Transporte les données entre le disque et la carte mère.' },
-  cpuFan: { name: 'Câble CPU_FAN', links: ['cooler', 'motherboard'], role: 'Alimente et pilote (PWM) le ventilateur du processeur.' },
-  sysFan: { name: 'Câble SYS_FAN1 (ventilateur arrière)', links: ['fan', 'motherboard'], role: 'Alimente le ventilateur d’extraction.' },
-  frontFan: { name: 'Câble SYS_FAN2 (ventilateurs avant)', links: ['motherboard'], role: 'Alimente les deux ventilateurs de façade.' },
-  fpanel: { name: 'Câble F_PANEL (façade)', links: ['motherboard'], role: 'Relie le bouton d’allumage et les voyants à la carte mère.' },
-  hdmi: { name: 'Câble HDMI', links: ['gpu'], ext: true, role: 'Relie la carte graphique à l’écran.' },
-  cord: { name: 'Cordon secteur', links: ['psu'], ext: true, role: 'Alimente le PC en 230 V.' },
+  atx: { name: 'Câble ATX 24 broches', links: ['psu', 'motherboard'], a: 'psu', b: 'motherboard', role: 'Alimentation principale de la carte mère (3,3 V, 5 V, 12 V, veille).' },
+  eps: { name: 'Câble CPU 8 broches (EPS 12V)', links: ['psu', 'motherboard'], a: 'psu', b: 'motherboard', role: 'Alimentation 12 V dédiée au processeur. Sans lui, pas de démarrage.' },
+  pcie: { name: 'Câble PCIe 8 broches', links: ['psu', 'gpu'], a: 'psu', b: 'gpu', role: 'Alimentation supplémentaire de la carte graphique (150 W).' },
+  sataP: { name: 'Câble d’alimentation SATA', links: ['psu', 'hdd'], a: 'psu', b: 'hdd', role: 'Alimente le disque dur.' },
+  sataD: { name: 'Câble de données SATA', links: ['motherboard', 'hdd'], a: 'motherboard', b: 'hdd', role: 'Transporte les données entre le disque et la carte mère.' },
+  cpuFan: { name: 'Câble CPU_FAN', links: ['cooler', 'motherboard'], b: 'motherboard', role: 'Alimente et pilote (PWM) le ventilateur du processeur.' },
+  sysFan: { name: 'Câble SYS_FAN1 (ventilateur arrière)', links: ['fan', 'motherboard'], b: 'motherboard', role: 'Alimente le ventilateur d’extraction.' },
+  frontFan: { name: 'Câble SYS_FAN2 (ventilateurs avant)', links: ['motherboard'], b: 'motherboard', role: 'Alimente les deux ventilateurs de façade.' },
+  fpanel: { name: 'Câble F_PANEL (façade)', links: ['motherboard'], b: 'motherboard', role: 'Relie le bouton d’allumage et les voyants à la carte mère.' },
+  hdmi: { name: 'Câble HDMI', links: ['gpu'], a: 'screen', b: 'gpu', ext: true, role: 'Relie la carte graphique à l’écran.' },
+  cord: { name: 'Cordon secteur', links: ['psu'], a: 'wall', b: 'psu', ext: true, role: 'Alimente le PC en 230 V.' },
 };
+
+// Chaque câble a deux bouts, a et b, qui se branchent séparément : s.far[id] pour a, s.cables[id] pour b.
+// Sans « a », le câble est soudé à son ventilateur ou à la façade : une seule fiche.
+const SIDES = { psu: 'alimentation', motherboard: 'carte mère', gpu: 'carte graphique', hdd: 'disque dur', screen: 'écran', wall: 'prise murale' };
+export const endsOf = (id) => (CABLES[id].a ? ['a', 'b'] : ['b']);
+export const plugged = (s, id, end) => !!(end === 'a' ? s.far : s.cables)[id];
+export const setEnd = (s, id, end, v) => { (end === 'a' ? s.far : s.cables)[id] = !!v; };
+export const linked = (s, id) => !!s.cables[id] && !!s.far[id];
+export const sideName = (id, end) => `côté ${SIDES[CABLES[id][end]]}`;
+export const cableName = (id, end) => (CABLES[id].a ? `${CABLES[id].name}, ${sideName(id, end)}` : CABLES[id].name);
+/** Bout concerné quand on ne le précise pas : celui qui manque, sinon le premier à débrancher (le cordon : d'abord au mur) */
+export const missingEnd = (s, id) => (id !== 'cord' && !s.far[id] && !s.cables[id] ? 'a' : !s.cables[id] ? 'b' : !s.far[id] ? 'a' : null);
+export const nextOff = (s, id) => (id === 'cord' && s.far[id] ? 'a' : s.cables[id] ? 'b' : CABLES[id].a && s.far[id] ? 'a' : null);
 
 export const TOOLS = {
   hand: 'Main', driver: 'Tournevis', paste: 'Pâte thermique', wipe: 'Chiffon + alcool',
@@ -48,14 +61,14 @@ const ON_BOARD = ['cpu', 'cooler', 'ram1', 'ram2', 'ssd', 'battery', 'gpu'];
 const n = (id) => PARTS[id].name;
 
 export function createState(assembled = true) {
-  const s = { parts: {}, screws: {}, cables: {}, defects: {}, paste: assembled ? 'spread' : 'none', lever: assembled ? 'closed' : 'open', psuSwitch: assembled, power: false, strap: false, upright: assembled };
+  const s = { parts: {}, screws: {}, cables: {}, far: {}, defects: {}, paste: assembled ? 'spread' : 'none', lever: assembled ? 'closed' : 'open', psuSwitch: assembled, power: false, strap: false, upright: assembled };
   for (const id in PARTS) s.parts[id] = null;
   if (assembled) {
     for (const id in PARTS) s.parts[id] = PARTS[id].slots[0];
     s.parts.ram1 = 'dimm2'; s.parts.ram2 = 'dimm4';
   }
   for (const id of SCREW_IDS) s.screws[id] = assembled;
-  for (const id in CABLES) s.cables[id] = assembled;
+  for (const id in CABLES) { s.cables[id] = assembled; s.far[id] = assembled || !CABLES[id].a; }
   return s;
 }
 
@@ -69,7 +82,7 @@ const OK = { ok: true };
 function access(s, { external = false } = {}) {
   if (s.power) return no('Le PC est allumé : éteignez-le avant toute intervention.', { kind: 'power' }, true);
   if (external) return OK;
-  if (s.cables.cord) return no('Danger électrique : débranchez le cordon secteur avant d’intervenir.', { kind: 'cable', id: 'cord' }, true);
+  if (linked(s, 'cord')) return no('Danger électrique : débranchez le cordon secteur avant d’intervenir.', { kind: 'cable', id: 'cord' }, true);
   if (s.parts.panel) return no('Le panneau latéral est encore en place.', { kind: 'part', id: 'panel' });
   if (s.upright) return no('Couchez d’abord le boîtier pour travailler à plat.', { kind: 'case' });
   return OK;
@@ -79,12 +92,12 @@ export function canRemove(s, id) {
   if (!s.parts[id]) return no('Cette pièce est déjà démontée.');
   if (inCase(s, id)) {
     const a = access(s, { external: id === 'panel' }); if (!a.ok) return a;
-    if (id === 'panel' && s.cables.cord) return no('Danger électrique : débranchez le cordon secteur avant d’ouvrir.', { kind: 'cable', id: 'cord' }, true);
+    if (id === 'panel' && linked(s, 'cord')) return no('Danger électrique : débranchez le cordon secteur avant d’ouvrir.', { kind: 'cable', id: 'cord' }, true);
   }
   for (const c in CABLES) {
-    if (!s.cables[c] || !CABLES[c].links.includes(id)) continue;
     if (id === 'motherboard' && c === 'cpuFan') continue; // le ventirad part avec la carte
-    return no(`Débranchez d’abord : ${CABLES[c].name}.`, { kind: 'cable', id: c });
+    const end = CABLES[c].a ? endsOf(c).find((e) => CABLES[c][e] === id && plugged(s, c, e)) : s.cables[c] && CABLES[c].links.includes(id) && 'b';
+    if (end) return no(`Débranchez d’abord : ${cableName(c, end)}.`, { kind: 'cable', id: c, end });
   }
   const sc = screwsIn(s, id);
   if (id === 'cpu' && s.parts.cooler) return no('Le ventirad recouvre le processeur : retirez-le d’abord.', { kind: 'part', id: 'cooler' });
@@ -122,22 +135,23 @@ export function canScrew(s, key) {
   if (!s.parts[p]) return no('La pièce n’est pas en place.');
   if (inCase(s, p)) {
     const a = access(s, { external: ['panel', 'psu', 'fan'].includes(p) }); if (!a.ok) return a;
-    if (s.cables.cord) return no('Danger électrique : débranchez le cordon secteur d’abord.', { kind: 'cable', id: 'cord' }, true);
+    if (linked(s, 'cord')) return no('Danger électrique : débranchez le cordon secteur d’abord.', { kind: 'cable', id: 'cord' }, true);
   }
   if (p === 'ssd' && s.parts.gpu) return no('La carte graphique gêne l’accès à cette vis.', { kind: 'part', id: 'gpu' });
   return { ok: true, out };
 }
 
-export function canCable(s, id) {
-  const c = CABLES[id];
-  if (!s.cables[id]) for (const l of c.links) if (!s.parts[l]) return no(`Montez d’abord : ${n(l)}.`, { kind: 'part', id: l });
+/** Brancher ou débrancher UN bout du câble */
+export function canCable(s, id, end = 'b') {
+  const c = CABLES[id], on = plugged(s, id, end);
+  if (!on) for (const l of c.a ? [c[end]] : c.links) if (l in PARTS) if (!s.parts[l]) return no(`Montez d’abord : ${n(l)}.`, { kind: 'part', id: l });
   if (c.ext) {
-    if (id === 'cord' && !s.cables.cord && s.psuSwitch) return { ok: true, warn: 'Bon réflexe à prendre : interrupteur de l’alimentation sur O avant de brancher le cordon.' };
-    if (id === 'cord' && s.cables.cord && s.power) return no('Éteignez le PC avant de débrancher le cordon.', { kind: 'power' }, true);
+    if (id === 'cord' && !on && plugged(s, id, end === 'a' ? 'b' : 'a') && s.psuSwitch) return { ok: true, warn: 'Bon réflexe à prendre : interrupteur de l’alimentation sur O avant de brancher le cordon.' };
+    if (id === 'cord' && on && s.power) return no('Éteignez le PC avant de débrancher le cordon.', { kind: 'power' }, true);
     return OK;
   }
   if (id === 'cpuFan' && !s.parts.motherboard) return OK;
-  if (!s.parts.motherboard && c.links.includes('motherboard')) return no('Fixez d’abord la carte mère dans le boîtier.', { kind: 'part', id: 'motherboard' });
+  if (!s.parts.motherboard && c[end] === 'motherboard') return no('Fixez d’abord la carte mère dans le boîtier.', { kind: 'part', id: 'motherboard' });
   return access(s);
 }
 
@@ -146,6 +160,7 @@ export function canLever(s) {
   return s.parts.motherboard ? access(s) : OK;
 }
 export function canPaste(s, tool) {
+  if (tool === 'wipe' && !s.parts.cpu) return s.paste === 'none' ? no('Le processeur est déjà propre.') : OK; // processeur sorti : on peut aussi le nettoyer sur l'établi
   if (!s.parts.cpu) return no('La pâte s’applique sur le processeur, une fois installé.', { kind: 'part', id: 'cpu' });
   if (s.parts.cooler) return no('Retirez d’abord le ventirad.', { kind: 'part', id: 'cooler' });
   if (s.parts.motherboard) { const a = access(s); if (!a.ok) return a; }
@@ -168,7 +183,7 @@ export function inspect(s) {
   if (s.parts.cpu && s.lever === 'open') add('error', 'Levier du socket non verrouillé', { kind: 'lever' });
   if (s.parts.cooler && s.paste === 'none') add('error', 'Pâte thermique absente entre le CPU et le ventirad', { kind: 'part', id: 'cooler' });
   if (s.parts.cooler && s.paste === 'dry') add('warn', 'Ancienne pâte thermique réutilisée : nettoyez et renouvelez-la', { kind: 'part', id: 'cooler' });
-  for (const id in CABLES) if (!s.cables[id] && CABLES[id].links.every((l) => s.parts[l])) add(['frontFan', 'sysFan', 'sataP', 'sataD'].includes(id) ? 'warn' : 'error', `Non branché : ${CABLES[id].name}`, { kind: 'cable', id });
+  for (const id in CABLES) if (!linked(s, id) && CABLES[id].links.every((l) => s.parts[l])) add(['frontFan', 'sysFan', 'sataP', 'sataD'].includes(id) ? 'warn' : 'error', `Non branché : ${s.cables[id] || s.far[id] ? cableName(id, missingEnd(s, id)) : CABLES[id].name}`, { kind: 'cable', id, end: missingEnd(s, id) });
   for (const p in SCREWS) {
     if (!s.parts[p]) continue; const m = SCREWS[p] - screwsIn(s, p).length;
     if (m) add(p === 'cooler' ? 'error' : 'warn', `${m} vis manquante${m > 1 ? 's' : ''} : ${n(p)}`, { kind: 'screw', id: SCREW_IDS.find((k) => k.startsWith(p + ':') && !s.screws[k]) });
@@ -180,7 +195,7 @@ export function dual(s) { const a = [s.parts.ram1, s.parts.ram2].sort().join(); 
 
 /** Simulation d’un appui sur le bouton d’allumage */
 export function boot(s) {
-  const P = s.parts, C = s.cables, D = s.defects;
+  const P = s.parts, C = Object.fromEntries(Object.keys(CABLES).map((k) => [k, linked(s, k)])), D = s.defects;
   const r = { power: false, spin: false, screen: 'nosignal', led: null, beeps: '', symptom: '', cause: '', target: null, warnings: [], ok: false };
   const dead = (cause, target) => Object.assign(r, { symptom: 'Rien ne se passe : aucun voyant, aucun ventilateur.', cause, target });
   if (!P.psu) return dead('Aucune alimentation dans le boîtier.', { kind: 'part', id: 'psu' });
@@ -237,8 +252,9 @@ const scr = (p, inn) => (s) => (inn ? !!s.parts[p] && screwsIn(s, p).length === 
 const firstScrew = (p, inn) => (s) => T('screw', SCREW_IDS.find((k) => k.startsWith(p + ':') && s.screws[k] !== inn) || `${p}:0`);
 const out = (p, why) => st(`Retirer : ${n(p)}`, T('part', p), (s) => !s.parts[p], why ?? PARTS[p].tip);
 const inn = (p, why) => st(`Monter : ${n(p)}`, T('part', p), (s) => !!s.parts[p], why ?? PARTS[p].tip);
-const unplug = (c) => st(`Débrancher : ${CABLES[c].name}`, T('cable', c), (s) => !s.cables[c], CABLES[c].role);
-const plug = (c) => st(`Brancher : ${CABLES[c].name}`, T('cable', c), (s) => s.cables[c], CABLES[c].role);
+const two = (c) => (CABLES[c].a ? ' (les 2 bouts)' : '');
+const unplug = (c) => st(`Débrancher${two(c)} : ${CABLES[c].name}`, (s) => ({ ...T('cable', c), end: nextOff(s, c) || 'b' }), (s) => !nextOff(s, c), CABLES[c].role);
+const plug = (c) => st(`Brancher${two(c)} : ${CABLES[c].name}`, (s) => ({ ...T('cable', c), end: missingEnd(s, c) || 'b' }), (s) => linked(s, c), CABLES[c].role);
 const unscrew = (p) => st(`Dévisser ${SCREWS[p]} vis : ${n(p)}`, firstScrew(p, false), scr(p, false), p === 'panel' ? 'Vis moletées : elles se dévissent à la main.' : 'Prenez le tournevis cruciforme. Les vis vont dans la coupelle aimantée.');
 const screw = (p) => st(`Visser ${SCREWS[p]} vis : ${n(p)}`, firstScrew(p, true), scr(p, true), p === 'motherboard' ? 'Commencez toutes les vis avant de serrer, en croix.' : 'Serrez sans forcer.');
 const strap = st('Mettre le bracelet antistatique', T('strap'), (s) => s.strap, 'Une décharge électrostatique imperceptible peut détruire un composant.');
@@ -249,7 +265,7 @@ export const DISASSEMBLE = [
   unscrew('panel'), out('panel'),
   st('Coucher le boîtier sur l’établi', T('case'), (s) => !s.upright, 'On travaille à plat : les pièces ne tombent pas.'),
   unplug('pcie'), unscrew('gpu'), out('gpu'),
-  unplug('sataP'), unplug('sataD'), out('hdd'),
+  unplug('sataD'), unplug('sataP'), out('hdd'),
   unplug('atx'), unplug('eps'), unplug('fpanel'), unplug('frontFan'), unplug('sysFan'), unplug('cpuFan'),
   unscrew('cooler'), out('cooler'),
   st('Nettoyer la pâte thermique du processeur', T('paste', 'wipe'), (s) => s.paste === 'none', 'Chiffon non pelucheux et alcool isopropylique.'),
@@ -269,7 +285,7 @@ export const ASSEMBLE = [
   inn('psu'), screw('psu'), inn('fan'), screw('fan'), inn('hdd'),
   st('Appliquer la pâte thermique sur le processeur', T('paste', 'paste'), (s) => s.paste === 'fresh' || s.paste === 'spread', 'Une noisette au centre : la pression du ventirad l’étale.'),
   inn('cooler'), screw('cooler'),
-  plug('cpuFan'), plug('sysFan'), plug('frontFan'), plug('fpanel'), plug('atx'), plug('eps'), plug('sataD'), plug('sataP'),
+  plug('cpuFan'), plug('sysFan'), plug('frontFan'), plug('fpanel'), plug('atx'), plug('eps'), plug('sataP'), plug('sataD'),
   inn('gpu'), screw('gpu'), plug('pcie'),
   inn('panel'), screw('panel'),
   st('Redresser le boîtier', T('case'), (s) => s.upright, ''),
