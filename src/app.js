@@ -7,6 +7,8 @@ import { inviteURL, netNote, qr, bindCopy } from './invite.js';
 const q = new URLSearchParams(location.search), home = document.getElementById('home'), esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const mem = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sans mémoire */ } } };
 const field = (id, l, o = {}) => `<label class="f"><span>${l}${o.req ? '' : ' <small>facultatif</small>'}</span><input id="${id}" name="${id}" maxlength="${o.max || 40}" autocomplete="${o.ac || 'off'}" data-1p-ignore data-lpignore="true" value="${esc(o.v || '')}" placeholder="${esc(o.ph || '')}"${o.req ? ' required' : ''}></label>`;
+/** Version en ligne sans serveur de salles (« vite build --mode solo ») : exercice individuel seulement */
+const SOLO = import.meta.env.MODE === 'solo';
 const ROOT = location.pathname, photo = (k) => `<img class="ph" src="${SUBJECTS[k].img}" alt="" style="object-position:${SUBJECTS[k].at}">`;
 /** Change d'écran ; la photo et la couleur de la salle glissent d'un écran à l'autre quand le navigateur sait le faire */
 const show = (cls, k, h) => {
@@ -24,9 +26,10 @@ async function enter(s) {
   try { const m = await (s.room.subject === 'architecture' ? import('./main.js') : s.room.subject === 'reseaux' ? import('./reseaux.js') : import('./bigdata.js')); await m.run(s); } catch (e) { console.error(e); L.innerHTML = `<div><b>Impossible d’ouvrir la salle</b><p>${esc(e.message)}</p><p><a href="${location.pathname}">Revenir à l’accueil</a></p></div>`; }
 }
 async function choose() {
-  await show('pick', null, `<header><h1 tabindex="-1">Choisissez votre salle</h1><form class="join"><label for="acces">Vous avez reçu un code ?</label><input id="acces" name="acces" maxlength="5" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="characters" spellcheck="false" placeholder="K7M2P" required><button type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form></header>
+  await show('pick', null, `<header><h1 tabindex="-1">Choisissez votre salle</h1>${SOLO ? '' : `<form class="join"><label for="acces">Vous avez reçu un code ?</label><input id="acces" name="acces" maxlength="5" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="characters" spellcheck="false" placeholder="K7M2P" required><button type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form>`}</header>
   <main class="panes">${Object.entries(SUBJECTS).map(([k, s]) => `<button data-s="${k}"><span class="frame">${photo(k)}</span><span class="tint"><b>${s.name}</b><span>${s.what}</span></span></button>`).join('')}</main>`);
-  home.querySelector('.panes').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; b.classList.add('go'); history.pushState({ k: b.dataset.s }, ''); create(b.dataset.s); };
+  home.querySelector('.panes').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; b.classList.add('go'); history.pushState({ k: b.dataset.s }, ''); if (SOLO) enter(new Solo(b.dataset.s)); else create(b.dataset.s); };
+  if (SOLO) return;
   home.querySelector('.join').onsubmit = async (e) => { e.preventDefault(); const c = home.querySelector('#acces').value.trim().toUpperCase(); busy(e.target, true); const p = await Session.peek(c); if (!home.querySelector('.join')) return; busy(e.target, false); if (!p) fail('Serveur de salles injoignable.'); else if (!p.ok) fail('Aucune salle ouverte avec ce code.'); else { history.pushState({}, ''); join(p); } };
 }
 addEventListener('popstate', () => { if (home.hidden) location.reload(); else choose(); });
@@ -48,7 +51,7 @@ async function join(p) {
   home.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const name = home.querySelector('#name').value.trim(), group = home.querySelector('#group').value.trim(); mem.set('nom', name); mem.set('groupe', group); busy(e.target, true); const s = new Session(); try { await s.open({ t: 'join', code: p.code, name, group }); enter(s); } catch (x) { fail(x.message); busy(e.target, false); } };
 }
 async function start() {
-  const code = q.get('salle'), solo = q.get('solo') || (q.has('mode') ? 'architecture' : ''); if (SUBJECTS[solo]) return enter(new Solo(solo)); if (!code) return choose();
+  const code = q.get('salle'), solo = q.get('solo') || (q.has('mode') ? 'architecture' : ''); if (SUBJECTS[solo]) return enter(new Solo(solo)); if (!code || SOLO) return choose();
   const o = saved(); if (o?.code === code.toUpperCase()) { const s = new Session(); try { await s.open({ t: 'resume', code: o.code, token: o.token }); return enter(s); } catch { /* salle fermée ou jeton périmé */ } }
   const p = await Session.peek(code); if (p?.ok) return join(p); await choose(); fail(p ? 'Cette salle n’existe plus. Demandez un nouveau lien, ou créez une salle.' : 'Serveur de salles injoignable.');
 }

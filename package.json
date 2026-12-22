@@ -8,6 +8,7 @@
     "dev": "vite",
     "vr": "vite --mode vr",
     "build": "vite build",
+    "build:solo": "vite build --mode solo",
     "preview": "vite preview",
     "start": "node server/index.js",
     "test": "node --test tests/"

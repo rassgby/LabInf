@@ -91,6 +91,10 @@ npm start
 
 `npm start` sert les pages et les salles partagées sur le port 8080 (variable `PORT` pour en changer). Il faut un hébergement qui exécute Node.js, placé derrière du HTTPS (exigé par les casques) et laissant passer les WebSockets. Un hébergement de fichiers seul ne permet que l'exercice individuel. Il n'y a pas de compte : toute personne qui a le lien ou le code peut entrer.
 
+### Sur Vercel (exercice individuel)
+
+`vercel.json` est prêt : importer le dépôt GitHub dans Vercel et garder les réglages proposés. Cette version (`npm run build:solo`) contient les trois salles et le mode casque, sans salles partagées ni QR code, car Vercel ne fait pas tourner `server/`. Pour travailler à plusieurs, utiliser `npm run build` puis `npm start` comme ci-dessus.
+
 ## Organisation du code
 
 | Fichier | Contenu |
