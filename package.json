@@ -1,0 +1,27 @@
+{
+  "name": "atelier-pc-vr",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Salles de TP 3D partagées : architecture, réseaux, Big Data (navigateur + casque VR)",
+  "scripts": {
+    "dev": "vite",
+    "vr": "vite --mode vr",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "earcut": "^3.3.0",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "iwer": "^2.9.2",
+    "vite": "^8.4.5"
+  }
+}
