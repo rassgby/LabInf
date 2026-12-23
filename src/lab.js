@@ -6,6 +6,7 @@ import { Cable, CABLE_DEF, v3 } from './cables.js';
 import { Geo, rng } from './geo.js';
 import { M } from './materials.js';
 import { BENCH } from './room.js';
+import { Marker } from './marker.js';
 
 const H = Math.PI / 2, E = (r) => Quaternion.FromEulerAngles(...r);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -30,7 +31,7 @@ export class Lab {
     for (const p of Object.values(this.parts)) p.node.rotationQuaternion = Quaternion.Identity();
     this._home(); this._screws(); this._tools();
     this.cables = {}; for (const id in R.CABLES) this.cables[id] = new Cable(id, (n) => this.nodeOf(n).computeWorldMatrix(true), scene);
-    this.ghosts = {}; this._marker();
+    this.ghosts = {}; this.marker = new Marker(scene);
     this.s = R.createState(true); this.boot = null; this.leverT = 0; this.rot = 0; this.temp = 24;
     scene.onBeforeRenderObservable.add(() => this.update(Math.min(0.05, scene.getEngine().getDeltaTime() / 1000)));
     this.applyAll();
@@ -89,10 +90,6 @@ export class Lab {
     const cord = []; for (let i = 0; i < 220; i++) { const t = i / 219, a = i * 0.9; cord.push([0.042 + (-0.33 - 0.042) * t * 0.1 - 0.0 + Math.sin(t * 3) * 0.02 + Math.cos(a) * 0.0035, 0.0055 + Math.sin(a) * 0.0035, 0.012 + t * 0.07]); } g.tube(M.gloss, cord, 0.0011, { c: '#1c4f7f', t: 6 });
     mk('strap', g, [0.0, MAT_Y, 0.02], [0, 0, 0]);
   }
-  _marker() {
-    const g = new Geo(); g.cyl(M.guide, 0.0, 0.028, [0, 0.014, 0], { dt: 0.02, t: 20 }); g.cyl(M.guide, 0.007, 0.03, [0, 0.042, 0], { t: 14 });
-    this.marker = new TransformNode('marker', this.scene); this.markMeshes = g.build('marker', this.marker, this.scene, null, { noCast: true }); this.markMeshes.forEach((m) => { m.isPickable = false; }); this.marker.setEnabled(false);
-  }
   ghost(id, slot) {
     const key = id + slot; if (this.ghosts[key]) return this.ghosts[key];
     const p = this.parts[id]; p.node.computeWorldMatrix(true); const inv = p.node.getWorldMatrix().clone().invert();
@@ -120,7 +117,7 @@ export class Lab {
     for (const k in this.parts.motherboard.leds) this.parts.motherboard.leds[k].emissiveIntensity = this.s.power && this.boot?.led === k ? 5 : 0;
     const lt = this.s.lever === 'open' ? 1 : 0; this.leverT += Math.sign(lt - this.leverT) * Math.min(Math.abs(lt - this.leverT), dt * 1.8); const a = ease(Math.min(1, this.leverT * 1.6)), b = ease(Math.max(0, this.leverT * 1.6 - 0.6)); this.parts.motherboard.lever.rotation.x = a * 2.05; this.parts.motherboard.plate.rotation.x = b * 1.95;
     this.parts.psu.switch.rotation.z = this.s.psuSwitch ? 0.16 : -0.16;
-    if (this.markT) { const p = this.targetPos(this.markT); if (p) { this.marker.setEnabled(true); this._point(p, 0.012 + Math.abs(Math.sin(t * 3)) * 0.018); } else this.marker.setEnabled(false); } else this.marker.setEnabled(false);
+    const mp = this.markT && this.targetPos(this.markT); if (mp) this.marker.point(mp); else this.marker.setEnabled(false);
     for (const c of Object.values(this.cables)) c.update(dt);
     for (const p of Object.values(this.parts)) if (p.remote) { const k = 1 - Math.exp(-dt * 12); Vector3.LerpToRef(p.node.position, p.remote.p, k, p.node.position); Quaternion.SlerpToRef(p.node.rotationQuaternion, p.remote.q, k, p.node.rotationQuaternion); }
   }
@@ -149,12 +146,6 @@ export class Lab {
 
   // ------------------------------------------------------------ messages
   fail(r) { if (r.danger) this.stats.errors++; else this.stats.errors += 0.34; this.audio.error(); this.emit('msg', r.reason, r.danger ? 'danger' : 'warn'); if (r.target && this.mode !== 'examen') { this.flash = r.target; this.mark(r.target, 2.6); } return false; }
-  /** Flèche posée « au-dessus » de la cible à l'écran, quel que soit l'angle, et de taille constante quand on zoome : elle ne la cache jamais */
-  _point(p, gap) {
-    const c = this.scene.activeCamera, m = this.marker, d = Vector3.Up(); let k = 1;
-    if (c && !/XR/i.test(c.getClassName())) { d.copyFrom(c.getDirection(Vector3.Up()).add(c.getDirection(Vector3.Backward()).scale(0.45)).normalize()); k = Math.max(0.18, Math.min(1.1, Vector3.Distance(p, c.globalPosition) * c.fov * 1.4)); }
-    m.scaling.setAll(k); m.rotationQuaternion = Quaternion.FromUnitVectorsToRef(Vector3.Up(), d, m.rotationQuaternion || new Quaternion()); p.addToRef(d.scale(gap * k), m.position);
-  }
   mark(t, dur) { this.markT = t; clearTimeout(this._mt); if (dur) this._mt = setTimeout(() => { this.markT = this.guideT || null; }, dur * 1000); }
   setGuide(t) { this.guideT = t; clearTimeout(this._mt); this.markT = t; }
   targetPos(t) {

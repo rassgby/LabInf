@@ -66,3 +66,13 @@ kbd{background:#2c3438;border-radius:4px;padding:1px 7px;font:inherit;font-size:
 @media(max-width:900px){#tr:has([data-x=people]) .home span{display:none}}
 .acts.out{position:sticky;bottom:-20px;background:#15191b;padding:12px 0;margin-bottom:-12px}
 @media(max-width:560px){#ui:has([data-x=people]) :is(#top,#tr) .b{padding-left:5px;padding-right:5px;font-size:13px}}
+
+/* Tutoriel : une carte au-dessus du panneau de gauche, qui descend d'autant (--th, voir tuto.js) */
+#tuto{top:72px;left:12px;width:310px;padding:14px 16px;border-color:var(--ac);z-index:1}#tuto p{margin:0;color:var(--mu)}#tuto h2{font-size:18px;line-height:1.25;margin:10px 0 4px}#tuto .bar{margin-top:8px}#tuto .do{color:var(--tx);min-height:4.3em}#tuto .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}#tuto .row .b{padding:7px 11px;font-size:14px}
+#tuto.ok{border-color:var(--ok)}#tuto.ok .bar i{background:var(--ok)}#tuto.ok p:first-child{color:var(--ok);font-weight:600}
+.tuto #steps{top:calc(72px + var(--th,0px));max-height:calc(100% - 180px - var(--th,0px))}
+.vise{box-shadow:inset 0 0 0 2px var(--ac)}#zoom.vise{box-shadow:0 0 0 2px var(--ac)}
+.modes .tut.new{border-color:var(--ac)}@media(min-width:800px){.gen .modes .tut{grid-column:1/-1}}
+@media(max-width:900px){#tuto{top:62px;left:8px;right:8px;width:auto;padding:10px 12px}#tuto h2{font-size:16px;margin:6px 0 2px}#tuto .do{min-height:0;font-size:14px}#tuto .row{margin-top:8px}.tuto #steps{top:calc(62px + var(--th,0px))}}
+/* Atelier libre : la carte suffit, le panneau cacherait la prise murale */
+.seul:not(.gen) #steps{display:none}

@@ -69,6 +69,12 @@ Un cordon a une longueur : trop tendu, il échappe des mains. Un câble débranc
 
 ZQSD ou flèches pour marcher (Maj : plus vite), poser la souris vers un bord de l'écran pour regarder tout autour (ou glisser), Page préc. et Page suiv. pour se relever ou se baisser. Le bouton « Marcher » affiche un joystick, utile sur tablette et téléphone. « Vue » (touche V) change de point de vue ou ramène à la vue d'ensemble. La molette, ou + et -, zoome vers ce que vise la souris, y compris en marchant ; « Tout voir » (touche I) recadre. Les commandes sont les mêmes dans les trois salles.
 
+## Tutoriel
+
+Chaque salle a son tutoriel, proposé en tête du menu des séances et par le bouton « Tutoriel » : 15 étapes en Architecture, 10 en Réseaux, 12 en Big Data. Le trajet d'une instruction a le sien, en 5 étapes. Une étape demande un seul geste et se valide quand ce geste est réellement fait. Une flèche jaune désigne l'objet, le bouton attendu est entouré, « Montrer » y conduit la caméra. Les consignes s'adaptent à la souris, au tactile et au casque ; en casque, elles s'affichent au tableau mural.
+
+L'hôte lance le tutoriel pour toute l'équipe, dans une salle où tout fonctionne : la séance en cours s'arrête, après confirmation. Un invité peut l'ouvrir seul pendant une séance : les étapes qui modifient le matériel sont alors retirées, pour ne pas gêner l'équipe.
+
 ## Séances de la salle Architecture
 
 - **Démontage guidé** et **Montage guidé** : étapes dans l'ordre, avec l'explication de chaque geste.
@@ -87,7 +93,7 @@ Un parcours de huit missions et un atelier libre. Disques et boutons sont en fa�
 
 ## Adresses utiles
 
-`?solo=architecture`, `?solo=reseaux`, `?solo=bigdata` : exercice individuel. `?mode=demontage`, `montage`, `panne`, `examen`, `instruction` ou `libre` : séance de la salle Architecture. `?q=low` ou `?q=high` : qualité graphique (allégée par défaut sur casque et mobile).
+`?solo=architecture`, `?solo=reseaux`, `?solo=bigdata` : exercice individuel. `?mode=demontage`, `montage`, `panne`, `examen`, `instruction` ou `libre` : séance de la salle Architecture. `?tuto` : ouvre directement le tutoriel, par exemple `?solo=reseaux&tuto`. `?q=low` ou `?q=high` : qualité graphique (allégée par défaut sur casque et mobile).
 
 ## Mettre en ligne
 
@@ -114,6 +120,7 @@ npm start
 | `src/cluster.js`, `src/bigdata.js` | Big Data : modèle et salle |
 | `src/links.js`, `src/rope.js`, `src/hand.js`, `src/rack.js` | Câblage, cordons souples, main qui saisit, baies et prises |
 | `src/walk.js`, `src/zoom.js` | Marche et zoom, communs aux trois salles |
+| `src/tuto.js`, `src/marker.js` | Tutoriel : étapes, moteur et carte ; flèche jaune, commune aux trois salles |
 | `src/share.js` | Partage de la salle Architecture |
 | `src/rules.js` | Règles : ordre de montage, contrôle, démarrage, pannes, textes pédagogiques |
 | `src/cycle.js`, `src/trace.js` | Trajet d'une instruction : modèle et vue 3D |
