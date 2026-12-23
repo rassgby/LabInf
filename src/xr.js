@@ -4,8 +4,9 @@ import * as R from './rules.js';
 import { Geo } from './geo.js';
 import { resolve } from './walk.js';
 import { M, FONT } from './materials.js';
+import { Comfort, handPose, outputCanvasOptions, wristFor } from './vr.js';
 
-const H = Math.PI / 2;
+const H = Math.PI / 2, SNAP = 0.055;
 /** Gant articulé */
 export const makeGlove = (scene, side) => {
     const root = new TransformNode('glove_' + side, scene), s = side === 'left' ? 1 : -1, g = new Geo(), c = '#2b3f52', c2 = '#1b2732';
@@ -18,7 +19,7 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))) return null;
   const floor = MeshBuilder.CreateGround('xrFloor', { width: 8, height: 6.6 }, scene); floor.position.set(0, 0.004, -2.9); floor.visibility = 0; floor.isPickable = true;
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
-    floorMeshes: [floor], teleportationOptions: { forceHandedness: 'right' }, disableDefaultUI: true, disableNearInteraction: true, inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
+    floorMeshes: [floor], teleportationOptions: { forceHandedness: 'right' }, outputCanvasOptions, disableDefaultUI: true, disableNearInteraction: true, inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
     handSupportOptions: { handMeshes: { disableDefaultMeshes: true }, jointMeshes: { scaleFactor: 0.85 } },
   });
   if (!xr.baseExperience) return null;
@@ -37,20 +38,22 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   const tmp = new Vector3();
   function nearest(p, h) {
     let best = null; const s = lab.s, add = (d, meta, max, bias = 0) => { if (d < max && (!best || d + bias < best.w)) best = { w: d + bias, meta }; };
-    for (const id in lab.parts) { if (lab.held.has(id) || lab.parts[id].seating) continue; const q = lab.parts[id], inv = q.node.computeWorldMatrix(true).clone().invert(); Vector3.TransformCoordinatesToRef(p, inv, tmp); const d = Math.hypot(tmp.x - Math.max(q.lo.x, Math.min(q.hi.x, tmp.x)), tmp.y - Math.max(q.lo.y, Math.min(q.hi.y, tmp.y)), tmp.z - Math.max(q.lo.z, Math.min(q.hi.z, tmp.z))); add(d, { kind: 'part', id }, 0.05, q.size.length() * 0.09); }
-    for (const k in lab.screws) { const c = lab.screws[k]; if (c.busy || !s.parts[c.part]) continue; if (h.tool !== 'driver' && !c.thumb) continue; Vector3.TransformCoordinatesToRef(c.pos, lab.parts[c.part].node.getWorldMatrix(), tmp); add(Vector3.Distance(h.tip(), tmp), { kind: 'screw', id: k }, 0.035, -0.03); }
-    if (h.tool === 'hand') for (const k in lab.cables) for (const end of R.endsOf(k)) add(Vector3.Distance(p, lab.cables[k].plug(end).position), { kind: 'cable', id: k, end }, 0.05, -0.012);
-    if (h.tool === 'hand') for (const k in lab.tools) { const t = lab.tools[k]; if (t.hand || !t.node.isEnabled()) continue; add(Vector3.Distance(p, t.node.getAbsolutePosition().add(k === 'driver' ? new Vector3(0, 0, 0.12).applyRotationQuaternion(Quaternion.Identity()) : Vector3.Zero())), { kind: 'tool', id: k }, 0.075, -0.01); }
+    for (const id in lab.parts) { if (lab.held.has(id) || lab.parts[id].seating) continue; const q = lab.parts[id], inv = q.node.computeWorldMatrix(true).clone().invert(); Vector3.TransformCoordinatesToRef(p, inv, tmp); const d = Math.hypot(tmp.x - Math.max(q.lo.x, Math.min(q.hi.x, tmp.x)), tmp.y - Math.max(q.lo.y, Math.min(q.hi.y, tmp.y)), tmp.z - Math.max(q.lo.z, Math.min(q.hi.z, tmp.z))); add(d, { kind: 'part', id }, 0.07, q.size.length() * 0.09); }
+    for (const k in lab.screws) { const c = lab.screws[k]; if (c.busy || !s.parts[c.part]) continue; if (h.tool !== 'driver' && !c.thumb) continue; Vector3.TransformCoordinatesToRef(c.pos, lab.parts[c.part].node.getWorldMatrix(), tmp); add(Vector3.Distance(h.tip(), tmp), { kind: 'screw', id: k }, h.tool === 'driver' ? SNAP : 0.045, -0.05); }
+    if (h.tool === 'hand') for (const k in lab.cables) for (const end of R.endsOf(k)) add(Vector3.Distance(p, lab.cables[k].plug(end).position), { kind: 'cable', id: k, end }, 0.065, -0.012);
+    if (h.tool === 'hand') for (const k in lab.tools) { const t = lab.tools[k]; if (t.hand || !t.node.isEnabled()) continue; add(Vector3.Distance(p, t.node.getAbsolutePosition().add(k === 'driver' ? new Vector3(0, 0, 0.12).applyRotationQuaternion(Quaternion.Identity()) : Vector3.Zero())), { kind: 'tool', id: k }, 0.11, -0.03); }
     add(Vector3.Distance(p, lab.parts.motherboard.lever.getAbsolutePosition().add(new Vector3(0, lab.s.lever === 'open' ? 0.04 : 0, -0.05))), { kind: 'lever' }, 0.045, -0.015);
     add(Vector3.Distance(p, lab.parts.psu.switch.getAbsolutePosition()), { kind: 'psuSwitch' }, 0.045, -0.02); add(Vector3.Distance(p, lab.case.button.getAbsolutePosition()), { kind: 'power' }, 0.045, -0.02); return best?.meta;
   }
   const pulse = (h, v, ms) => { try { h.src.motionController?.pulse(v, ms); } catch { /* sans vibreur */ } };
+  const at = (z, x) => ({ p: new Vector3(0, 0, z), q: Quaternion.FromEulerAngles(x, 0, 0) }), HOLD = { driver: at(0.16, -H), paste: at(0.1, -H), wipe: at(0.07, H) }, told = new Set();
+  const USE = { driver: 'Tournevis en main. Approchez la pointe d’une vis : il s’aligne. Gâchette pour visser ou dévisser, bouton A ou X pour ranger.', paste: 'Seringue en main. Approchez-la du processeur, puis gâchette. Bouton A ou X pour ranger.', wipe: 'Chiffon en main. Approchez-le du processeur, puis gâchette. Bouton A ou X pour ranger.' };
   const setTool = (h, id) => { // outil physiquement dans la main
     if (h.tool !== 'hand') { const t = lab.tools[h.tool]; t.hand = false; lab._toolHome(h.tool); } for (const o of hands) if (o !== h && o.tool === id && id !== 'hand') { lab.tools[id].hand = false; o.tool = 'hand'; }
-    h.tool = id; lab.tool = id; lab.emit('tool', id); if (id !== 'hand') { const t = lab.tools[id]; t.hand = true; t.node.parent = h.anchor; t.node.position = id === 'wipe' ? new Vector3(0, 0, 0.06) : new Vector3(0, 0, id === 'driver' ? 0.16 : 0.1); t.node.rotationQuaternion = id === 'wipe' ? Quaternion.FromEulerAngles(H, 0, 0) : Quaternion.FromEulerAngles(-H, 0, 0); } pulse(h, 0.4, 40); lab.audio.tap();
+    h.tool = id; lab.tool = id; lab.emit('tool', id); if (id !== 'hand') { const t = lab.tools[id]; t.hand = true; t.node.parent = h.wrist; t.node.position = HOLD[id].p.clone(); t.node.rotationQuaternion = HOLD[id].q.clone(); if (!told.has(id)) { told.add(id); say(USE[id], 'info'); } } pulse(h, 0.4, 40); lab.audio.tap();
   };
   function press(h) {
-    if (h.part || h.cab) return; h.closed = true; const p = h.pos(); let far = false, d = nearest(p, h);
+    if (h.part || h.cab) return; h.closed = true; const p = h.pos(); let far = false, d = h.snap ? { kind: 'screw', id: h.snap } : nearest(p, h);
     if (!d) { const ray = h.ray(), r = scene.pickWithRay(ray, (m) => m.isPickable && m.isEnabled() && m.metadata); if (r?.hit && r.distance < 5) { d = r.pickedMesh.metadata; if (d.kind === 'cable' && !d.end) d = { ...d, end: lab.cables[d.id].endAt(r.pickedPoint) }; far = true; if (d.kind === 'cy') { if (lab.trace.click(d.id, r.getTextureCoordinates())) pulse(h, 0.5, 40); return; } if (d.kind === 'board') { if (board.click(r.getTextureCoordinates())) { pulse(h, 0.5, 40); lab.audio.tap(); } return; } } }
     if (!d) return; pulse(h, 0.35, 30);
     if (lab.mode !== 'instruction' && lab.pasteAt(d, h.tool, far ? null : p)) { lab.usePaste(h.tool); return; }
@@ -70,39 +73,54 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   }
 
   xr.input.onControllerAddedObservable.add((src) => {
-    const side = src.inputSource.handedness || 'right', isHand = !!src.inputSource.hand, anchor = new TransformNode('anchor_' + side, scene); anchor.rotationQuaternion = Quaternion.Identity(); const gl = isHand ? null : glove(side); if (gl) gl.root.parent = anchor;
-    const h = { src, side, anchor, tool: 'hand', closed: false, curl: 0, gl, pos: () => Vector3.TransformCoordinates(new Vector3(0, 0, isHand ? 0 : 0.05), anchor.computeWorldMatrix(true)), tip: () => (h.tool === 'hand' ? h.pos() : lab.tools[h.tool].node.getAbsolutePosition()), ray: () => { const r = new Ray(Vector3.Zero(), Vector3.Forward(), 6); src.getWorldPointerRayToRef(r); return r; } }; hands.add(h);
+    const side = src.inputSource.handedness || 'right', isHand = !!src.inputSource.hand, anchor = new TransformNode('anchor_' + side, scene); anchor.rotationQuaternion = Quaternion.Identity(); const wrist = new TransformNode('wrist_' + side, scene); wrist.rotationQuaternion = Quaternion.Identity(); /* main visible : l'ancre, ou l'axe de la vis quand le tournevis est engagé */ const gl = isHand ? null : glove(side); if (gl) gl.root.parent = wrist;
+    const h = { src, side, anchor, wrist, snap: null, k: 0, tool: 'hand', closed: false, curl: 0, gl, pos: () => Vector3.TransformCoordinates(new Vector3(0, 0, isHand ? 0 : 0.05), anchor.computeWorldMatrix(true)), tip: () => (h.tool === 'hand' ? h.pos() : Vector3.TransformCoordinates(HOLD[h.tool].p, anchor.computeWorldMatrix(true))), ray: () => { const r = new Ray(Vector3.Zero(), Vector3.Forward(), 6); src.getWorldPointerRayToRef(r); return r; } }; hands.add(h);
     src.onMotionControllerInitObservable.add((mc) => {
-      for (const t of ['trigger', 'squeeze']) for (const c of mc.getAllComponentsOfType(t)) c.onButtonStateChangedObservable.add(() => { if (!c.changes.pressed) return; if (c.pressed) press(h); else if (![...mc.getAllComponentsOfType('trigger'), ...mc.getAllComponentsOfType('squeeze')].some((k) => k.pressed)) release(h); });
+      for (const t of ['trigger', 'squeeze']) for (const c of mc.getAllComponentsOfType(t)) c.onButtonStateChangedObservable.add(() => { if (!c.changes.pressed) return; if (c.pressed) { if (t === 'trigger' || h.tool === 'hand') press(h); /* outil en main : serrer la poignée le tient, seule la gâchette agit */ } else if (![...mc.getAllComponentsOfType('trigger'), ...mc.getAllComponentsOfType('squeeze')].some((k) => k.pressed)) release(h); });
       for (const id of ['a-button', 'x-button', 'b-button', 'y-button']) mc.getComponent(id)?.onButtonStateChangedObservable.add((c) => { if (c.changes.pressed && c.pressed && h.tool !== 'hand') setTool(h, 'hand'); });
     });
-    src.onDisposeObservable.add(() => { release(h); if (h.tool !== 'hand') setTool(h, 'hand'); hands.delete(h); gl?.root.dispose(); anchor.dispose(); });
+    src.onDisposeObservable.add(() => { release(h); if (h.tool !== 'hand') setTool(h, 'hand'); hands.delete(h); gl?.root.dispose(); wrist.dispose(); anchor.dispose(); });
   });
   lab.on('start', () => { for (const h of hands) { h.part = null; h.cab = null; } }); lab.on('tool', (id) => { if (!controls.xr) return; const h = [...hands].find((q) => q.side === 'right') || [...hands][0]; if (h && h.tool !== id && ![...hands].some((q) => q.tool === id)) setTool(h, id); });
 
+  /** La pointe du tournevis près d'une vis : la lame se met dans l'axe, y reste et tourne avec elle ; la main suit */
+  function engage(h, dt) {
+    const A = h.anchor, W = h.wrist, T = HOLD.driver; let to = null;
+    if (h.tool === 'driver') {
+      const tip = h.tip(), head = (k) => { const c = lab.screws[k], n = lab.parts[c.part].node.getWorldMatrix(); return Vector3.TransformCoordinates(c.pos, n); }; let key = null, m = SNAP;
+      for (const k in lab.screws) { const c = lab.screws[k]; if (c.thumb || !lab.s.parts[c.part] || (c.busy && k !== h.snap)) continue; const d = Vector3.Distance(tip, head(k)) - (k === h.snap ? 0.025 : 0); if (d < m) { m = d; key = k; } }
+      if (key !== h.snap) { h.snap = key; if (key) pulse(h, 0.3, 25); }
+      if (key) { const c = lab.screws[key], q = new Quaternion(); lab.parts[c.part].node.getWorldMatrix().decompose(undefined, q); let r = q.multiply(c.rot); const up = Vector3.Up().applyRotationQuaternion(r), base = head(key), on = c.busy && Vector3.Distance(c.node.absolutePosition, base) < 0.012; if (on) r = c.node.absoluteRotationQuaternion.clone(); to = wristFor((on ? c.node.absolutePosition : base).add(up.scale(0.0026)), r, T.p, T.q); if (!on) { const y = Vector3.Up().applyRotationQuaternion(A.rotationQuaternion), a = Vector3.Up().applyRotationQuaternion(to.q), x = Vector3.Right().applyRotationQuaternion(to.q); const s = Math.atan2(-Vector3.Dot(y, x), Vector3.Dot(y, a)); to = wristFor(base.add(up.scale(0.0026)), Quaternion.RotationAxis(up, -s).multiply(r), T.p, T.q); } } // la main garde son roulis
+    } else h.snap = null;
+    h.k += ((to ? 1 : 0) - h.k) * (1 - Math.exp(-dt * 16)); if (h.k < 0.01 && !to) h.k = 0; if (to) h.last = to; const g = h.k ? h.last : null;
+    W.position.copyFrom(g ? Vector3.Lerp(A.position, g.p, h.k) : A.position); W.rotationQuaternion.copyFrom(g ? Quaternion.Slerp(A.rotationQuaternion, g.q, h.k) : A.rotationQuaternion);
+  }
+  let stir = 0; for (const e of ['change', 'done', 'tool']) lab.on(e, () => (stir = performance.now()));
+  const comfort = new Comfort(xr, scene, light, { say: (t) => say(t, 'info'), busy: () => lab.tweens.size > 0 || performance.now() - stir < 900 || [...hands].some((h) => h.part || h.cab || h.tool !== 'hand') });
   scene.onBeforeRenderObservable.add(() => {
     if (!controls.xr) return; const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
-    if (hudT > 0) { hudT -= dt; const cam = xr.baseExperience.camera, f = cam.getForwardRay().direction, to = cam.globalPosition.add(f.scale(0.95)).add(new Vector3(0, -0.2, 0)); hud.position = hud.position.lengthSquared() < 0.01 || Vector3.Distance(hud.position, to) > 1.5 ? to : Vector3.Lerp(hud.position, to, 1 - Math.exp(-dt * 6)); hud.lookAt(hud.position.add(hud.position.subtract(cam.globalPosition))); if (hudT <= 0) hud.setEnabled(false); }
+    if (hudT > 0) { hudT -= dt; const cam = xr.baseExperience.camera, f = cam.getForwardRay().direction, to = cam.globalPosition.add(f.scale(1.05)).add(cam.getDirection(Vector3.Up()).scale(0.24)); /* au-dessus du regard : ne cache ni les mains ni la pièce */ hud.position = hud.position.lengthSquared() < 0.01 || Vector3.Distance(hud.position, to) > 1.5 ? to : Vector3.Lerp(hud.position, to, 1 - Math.exp(-dt * 6)); hud.lookAt(hud.position.add(hud.position.subtract(cam.globalPosition))); if (hudT <= 0) hud.setEnabled(false); }
     // joystick gauche : marche dans la direction du regard
     const stick = [...hands].find((h) => h.side === 'left')?.src.motionController?.getComponentOfType('thumbstick')?.axes;
     if (stick && Math.hypot(stick.x, stick.y) > 0.15) {
       const cam = base.camera, f = cam.getForwardRay().direction, l = Math.hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l, sp = 1.5 * dt, q = { x: cam.position.x + (fz * stick.x - fx * stick.y) * sp, z: cam.position.z + (-fx * stick.x - fz * stick.y) * sp }; resolve(q); cam.position.x = q.x; cam.position.z = q.z;
     }
+    const L = [...hands].find((h) => h.side === 'left'), key = (id) => !!L?.src.motionController?.getComponent(id)?.pressed; comfort.tick(dt, L?.tool === 'hand' ? key('y-button') - key('x-button') : 0);
     let hover = null;
     for (const h of hands) {
-      const g = h.src.grip || h.src.pointer; g.computeWorldMatrix(true).decompose(undefined, h.anchor.rotationQuaternion, h.anchor.position); h.anchor.computeWorldMatrix(true); h.curl += ((h.closed || h.tool !== 'hand' ? 1 : 0) - h.curl) * Math.min(1, dt * 16); h.gl?.pose(h.curl * (h.part ? 0.7 : 1));
+      handPose(h.src, h.anchor.rotationQuaternion, h.anchor.position); h.anchor.computeWorldMatrix(true); engage(h, dt); h.curl += ((h.closed || h.tool !== 'hand' ? 1 : 0) - h.curl) * Math.min(1, dt * 16); h.gl?.pose(h.curl * (h.part ? 0.7 : 1));
       if (h.part) {
         const n = lab.parts[h.part].node; if (h.off) h.off.multiply(h.anchor.getWorldMatrix()).decompose(undefined, n.rotationQuaternion, n.position);
         else { const w = lab.freeSlots(h.part)[0], q = w ? lab.slotWorld(w).q : Quaternion.Identity(), c = new Vector3(); lab.parts[h.part].center.rotateByQuaternionToRef(q, c); const to = h.pos().subtract(c); n.position = Vector3.Lerp(n.position, to, 1 - Math.exp(-dt * 14)); n.rotationQuaternion = Quaternion.Slerp(n.rotationQuaternion, q, 1 - Math.exp(-dt * 14)); if (Vector3.Distance(n.position, to) < 0.006) h.off = Matrix.Compose(Vector3.One(), n.rotationQuaternion, n.position).multiply(h.anchor.getWorldMatrix().clone().invert()); }
         const b = slotNear(h), ok = b && b.a < 0.9 ? b.s : null; if (ok !== h.hot) { h.hot = ok; if (ok) pulse(h, 0.3, 25); } lab.hotSlot(h.part, ok);
       } else if (h.cab) { const q = lab.cables[h.cab].drag, m = h.anchor.rotationQuaternion.multiply(Quaternion.FromEulerAngles(-H, 0, 0)); q.p = h.pos(); q.q = m; const n = lab.portNear(h.cab, h.end, (w) => { const d = Vector3.Distance(w.p, q.p); return d < 0.06 ? d : null; }); if (n?.ok) { const w = lab.cables[h.cab].portPose(h.end); q.p = w.p.add(Vector3.Up().applyRotationQuaternion(w.q).scale(0.015)); q.q = w.q; if (!h.hot) pulse(h, 0.3, 25); h.hot = true; } else h.hot = false; }
-      else hover = nearest(h.pos(), h) || hover;
+      else hover = (h.snap && { kind: 'screw', id: h.snap }) || nearest(h.pos(), h) || hover;
     }
     controls.setHover(hover);
   });
   xr.teleportation?.onAfterCameraTeleport?.add(() => { const c = base.camera.position, q = resolve({ x: c.x, z: c.z }); c.x = q.x; c.z = q.z; });
   base.onStateChangedObservable.add((st) => { // 2 = IN_XR, 3 = NOT_IN_XR
-    controls.xr = st === 2; if (st === 2) { controls.setHover(null); light.sh.getShadowMap().refreshRate = 2; const cy = lab.mode === 'instruction', x = cy ? -0.42 : 0; base.camera.position.set(x, base.camera.position.y, cy ? -0.75 : -0.95); base.camera.setTarget(new Vector3(x, 1.2, 0.4)); base.camera.minZ = 0.03; say(cy ? 'Visez le bloc qui envoie, gâchette, puis celui qui reçoit.' : 'Bienvenue. Approchez la main d’une pièce et serrez la gâchette.', 'info'); } if (st === 3) { light.sh.getShadowMap().refreshRate = 1; hud.setEnabled(false); for (const k in lab.tools) { lab.tools[k].hand = false; lab._toolHome(k); } lab.setTool('hand'); }
+    controls.xr = st === 2; if (st === 2) { controls.setHover(null); comfort.start(); const cy = lab.mode === 'instruction', x = cy ? -0.42 : 0; base.camera.position.set(x, base.camera.position.y, cy ? -0.75 : -0.95); base.camera.setTarget(new Vector3(x, 1.2, 0.4)); base.camera.minZ = 0.03; say(cy ? 'Visez le bloc qui envoie, gâchette, puis celui qui reçoit.' : 'Bienvenue. Approchez la main d’une pièce et serrez la gâchette. Trop bas ou trop haut ? Gardez Y ou X appuyé, manette gauche.', 'info'); } if (st === 3) { comfort.stop(); hud.setEnabled(false); for (const k in lab.tools) { lab.tools[k].hand = false; lab._toolHome(k); } lab.setTool('hand'); }
   });
   lab.on('start', (m) => controls.xr && m === 'instruction' && say('Visez le bloc qui envoie, gâchette, puis celui qui reçoit.', 'info'));
   return { xr, hands, enter: () => base.enterXRAsync('immersive-vr', 'local-floor', xr.renderTarget) };

@@ -149,6 +149,7 @@ const n = o.t || 32, R = d / 2, path = Array.from({ length: n + 1 }, (_, i) => n
       m.material = mat; m.parent = parent; m.receiveShadows = !mat.noShadow;
       m.metadata = meta; m.isPickable = !!meta || !!o.pick;
       m.castShadow = !mat.noShadow && !o.noCast;
+      if (mat.name === 'hit') m.isVisible = false; // zone de clic : jamais dessinée
       out.push(m);
     }
     return out;

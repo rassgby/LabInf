@@ -30,6 +30,10 @@ Le créateur est l'hôte : lui seul lance ou change la séance. Il peut nommer u
 3. Ouvrir cette adresse dans le navigateur du casque. Il affiche un avertissement, car le certificat est créé localement : choisir « Avancé », puis « Continuer ». (WebXR exige HTTPS.)
 4. Rejoindre ou créer une salle, puis appuyer sur « Entrer en VR ». Pour mélanger casques et ordinateurs dans une même salle, tous doivent ouvrir cette adresse `https`.
 
+**Taille.** On arrive debout, les yeux à 1,70 m au moins, même assis. Garder appuyé **Y** (plus haut) ou **X** (plus bas) sur la manette gauche pour régler ; la hauteur est gardée pour la fois suivante.
+
+**Fluidité.** Un casque reçoit d'office la version allégée. Si l'image ralentit, le rendu s'allège encore tout seul.
+
 Salle Architecture :
 
 | Geste en VR | Effet |
@@ -37,8 +41,9 @@ Salle Architecture :
 | Gâchette ou poignée, main près d'un objet | Saisir, brancher, actionner |
 | Gâchette en visant de loin | Attirer la pièce dans la main, utiliser le tableau mural |
 | Relâcher près de la silhouette | Monter (la silhouette devient verte, la manette vibre) |
-| Saisir le tournevis, approcher la pointe d'une vis, gâchette | Visser ou dévisser |
-| A, B, X ou Y | Ranger l'outil |
+| Saisir le tournevis, approcher la pointe d'une vis | Le tournevis s'aligne sur la vis (la manette vibre) |
+| Gâchette, tournevis sur la vis | Visser ou dévisser. L'outil reste en main sans rien serrer |
+| A, B, X ou Y, main qui tient l'outil | Ranger l'outil |
 | Joystick gauche | Marcher librement |
 | Joystick droit | Tourner, se téléporter |
 
@@ -46,12 +51,14 @@ Salles Réseaux et Big Data : approcher la main d'une fiche ou d'un disque, serr
 
 ## Prendre et brancher (salles Réseaux et Big Data)
 
-On entre debout dans la salle. S'approcher à moins de deux mètres, puis :
+On arrive sur la vue d'ensemble, comme dans la salle Architecture. En marchant, s'approcher à moins de deux mètres, puis :
 
 | Geste (souris ou doigt) | Effet |
 |---|---|
 | Cliquer une fiche ou un disque | Le débrancher et le garder en main, même en marchant |
 | Cliquer une prise ou un logement libre | Brancher ou insérer |
+| Cliquer un câble tombé, par la fiche ou par le fil | Le ramasser, même au sol |
+| Cliquer une table ou le sol, objet en main | Le poser là : enroulé si ses deux bouts sont libres, sinon la fiche à plat |
 | Cliquer ailleurs, ou Échap | Lâcher : l'objet tombe |
 | Garder appuyé et tirer | Même geste en une fois |
 | Bouton rond d'un serveur | Allumer ou éteindre |
@@ -60,7 +67,7 @@ Un cordon a une longueur : trop tendu, il échappe des mains. Un câble débranc
 
 ## Se déplacer dans la salle (navigateur)
 
-ZQSD ou flèches pour marcher (Maj : plus vite), poser la souris vers un bord de l'écran pour regarder tout autour (ou glisser), Page préc. et Page suiv. pour se relever ou se baisser. Le bouton « Marcher » affiche un joystick, utile sur tablette et téléphone. « Vue » (touche V) change de point de vue ou ramène à l'établi.
+ZQSD ou flèches pour marcher (Maj : plus vite), poser la souris vers un bord de l'écran pour regarder tout autour (ou glisser), Page préc. et Page suiv. pour se relever ou se baisser. Le bouton « Marcher » affiche un joystick, utile sur tablette et téléphone. « Vue » (touche V) change de point de vue ou ramène à la vue d'ensemble. La molette, ou + et -, zoome vers ce que vise la souris, y compris en marchant ; « Tout voir » (touche I) recadre. Les commandes sont les mêmes dans les trois salles.
 
 ## Séances de la salle Architecture
 
@@ -106,6 +113,7 @@ npm start
 | `src/network.js`, `src/reseaux.js` | Réseaux : modèle et salle |
 | `src/cluster.js`, `src/bigdata.js` | Big Data : modèle et salle |
 | `src/links.js`, `src/rope.js`, `src/hand.js`, `src/rack.js` | Câblage, cordons souples, main qui saisit, baies et prises |
+| `src/walk.js`, `src/zoom.js` | Marche et zoom, communs aux trois salles |
 | `src/share.js` | Partage de la salle Architecture |
 | `src/rules.js` | Règles : ordre de montage, contrôle, démarrage, pannes, textes pédagogiques |
 | `src/cycle.js`, `src/trace.js` | Trajet d'une instruction : modèle et vue 3D |
@@ -113,6 +121,7 @@ npm start
 | `src/cables.js` | Câbles souples et connecteurs |
 | `src/lab.js` | Gestes et animations |
 | `src/controls.js`, `src/xr.js` | Souris et tactile, casque VR |
+| `src/vr.js` | Confort en casque, commun aux trois salles : taille, tenue en main, éclairage, fluidité |
 | `src/room.js`, `src/materials.js` | Salle, lumière, matériaux |
 | `src/screens.js`, `src/ui.js` | Écran du PC, tableau mural, interface |
 

@@ -1,1 +1,24 @@
-{"version":"0.0.1","configurations":[{"name":"atelier","runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":5173}]}
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "atelier",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "atelier-vr",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "vr"
+      ],
+      "port": 5443,
+      "url": "https://localhost:5443"
+    }
+  ]
+}

@@ -7,6 +7,8 @@ let ROOM = { x0: -4.2, x1: 4.2, z0: -6.4, z1: 0.6 }, BOXES = [[-1.3, -0.5, 1.3, 
 /** Plan de la salle vue du dessus : murs, meubles [x0, z0, x1, z1], objets ronds [x, z, rayon] */
 export const setPlan = (o) => { ROOM = o.room || ROOM; BOXES = o.boxes || []; DISCS = o.discs || []; };
 
+export const inRoom = (x, z, m = 0.1) => x > ROOM.x0 + m && x < ROOM.x1 - m && z > ROOM.z0 + m && z < ROOM.z1 - m;
+
 /** Repousse un point (x,z) hors des murs et des meubles */
 export function resolve(p) {
   for (let n = 0; n < 4; n++) {

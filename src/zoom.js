@@ -2,8 +2,7 @@
 import { Matrix, Vector3 } from '@babylonjs/core';
 
 export const FOV = 0.8, MIN_FOV = 0.14, CLOSE = 0.13;
-const BOX = [[-1.4, 1.4], [0.85, 1.9], [-0.6, 0.55]]; // limites du point visé, voir main.js
-const inBox = (p) => [p.x, p.y, p.z].every((v, i) => v >= BOX[i][0] && v <= BOX[i][1]);
+const BOX = [[-1.4, 1.4], [0.85, 1.9], [-0.6, 0.55]]; // limites du point visé autour de l'établi, voir main.js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Direction (monde) d'un point de l'écran (nx, ny dans [-1, 1], y vers le haut) pour une caméra orbitale */
@@ -21,8 +20,9 @@ export function fit(s, z, w, h, fov = FOV) {
 }
 
 export class Zoom {
-  constructor(scene, cam, walk, { blocked, onUse }) {
-    Object.assign(this, { scene, cam, walk }); this.left = 0; this.p = null; this.n = [0, 0]; cam.inputs.removeByType('ArcRotateCameraMouseWheelInput');
+  /** box : limites du point visé. solid(origine, direction) : distance du premier meuble, pour ceux qui ne se cliquent pas. out(position) : vrai hors de la salle, on cesse alors de reculer */
+  constructor(scene, cam, walk, { blocked, onUse, box = BOX, solid, out }) {
+    Object.assign(this, { scene, cam, walk, box, solid, out }); this.left = 0; this.p = null; this.n = [0, 0]; cam.inputs.removeByType('ArcRotateCameraMouseWheelInput');
     scene.getEngine().getRenderingCanvas().addEventListener('wheel', (e) => {
       if (blocked()) return; e.preventDefault(); onUse(); walk.aim = null; const px = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
       this.push(clamp(-px * (e.ctrlKey ? 0.012 : 0.0022), -0.35, 0.35), e.clientX, e.clientY); // ctrlKey : pincement sur pavé tactile
@@ -37,12 +37,15 @@ export class Zoom {
   /** Ramène le centre de rotation à la profondeur de l'objet visé : on s'arrête devant lui au lieu de le traverser */
   seat(x, y) {
     const c = this.cam, o = c.position, f = c.target.subtract(o).normalize(), h = this.scene.pick(x, y, (m) => m.isPickable && m.isEnabled() && m.metadata), ray = this.scene.createPickingRay(x, y, Matrix.Identity(), c).direction;
-    if (h?.hit) { const d = Vector3.Dot(h.pickedPoint.subtract(o), f), t = o.add(f.scale(d)); if (d > CLOSE && inBox(t)) { c.target.copyFrom(t); c.radius = d; } }
+    const near = Math.min(h?.hit ? Vector3.Distance(h.pickedPoint, o) : Infinity, this.solid?.(o, ray) ?? Infinity);
+    if (near < Infinity) { const d = near * Vector3.Dot(ray, f), t = o.add(f.scale(d)); if (d > CLOSE && [t.x, t.y, t.z].every((v, i) => v >= this.box[i][0] && v <= this.box[i][1])) { c.target.copyFrom(t); c.radius = d; } }
     this.p = o.add(ray.scale(c.radius / Math.max(0.2, Vector3.Dot(ray, f))));
   }
   update(dt) {
     if (!this.left) return; const c = this.cam, w = this.walk; let q = this.left * (1 - Math.exp(-dt * 13)); if (Math.abs(this.left) < 0.004) q = this.left; this.left -= q; const s = Math.exp(-q);
     if (w.on) { const e = this.scene.getEngine(), f = clamp(c.fov * s, MIN_FOV, FOV), [a, b] = keepAim(c.alpha, c.beta, c.fov, f, e.getAspectRatio(c), ...this.n); c.fov = f; c.alpha = a; c.beta = clamp(b, c.lowerBetaLimit, c.upperBetaLimit); return; }
-    const r = clamp(c.radius * s, CLOSE, c.upperRadiusLimit), k = r / c.radius; if (this.p) c.target.copyFrom(this.p.add(c.target.subtract(this.p).scale(k))); c.radius = r; // copyFrom : affecter target recalculerait les angles
+    const r = clamp(c.radius * s, CLOSE, c.upperRadiusLimit), k = r / c.radius, t = this.p ? this.p.add(c.target.subtract(this.p).scale(k)) : c.target;
+    if (k > 1 && this.out?.(t.add(c.position.subtract(c.target).scale(k)))) { this.left = 0; return; }
+    c.target.copyFrom(t); c.radius = r; // copyFrom : affecter target recalculerait les angles
   }
 }

@@ -8,9 +8,14 @@ export function trace(s, j, wires = {}) {
 }
 const pos = (p) => (Array.isArray(p) && p.length === 3 && p.every((x) => Number.isFinite(x) && Math.abs(x) < 12) ? p.map((x) => +x.toFixed(3)) : null);
 export { pos };
-/** Déplace un bout : { c, e, j : prise ou null, p : position lâchée }. Renvoie null (invalide), { msg } (refus) ou { from, to } */
+/** Où est ce bout ? Une prise, « rond… » (cordon posé enroulé), « pose… » (fiche posée à plat) ou null (il pend, il traîne) */
+export const place = (c, e) => c[e] || (c.h ? 'rond' + c.h : c['r' + e] != null && c['p' + e] ? 'pose' + c['p' + e] : null);
+/** Déplace un bout : { c, e, j : prise ou null, p : position lâchée, r : orientation s'il est posé à plat, h : centre si le cordon entier est posé enroulé }. Renvoie null (invalide), { msg } (refus) ou { from, to } */
 export function move(s, a, jacks) {
   if (!own(s.cords, a.c) || (a.e !== 'a' && a.e !== 'b')) return null; const c = s.cords[a.c], from = c[a.e];
-  if (a.j == null) { c['p' + a.e] = pos(a.p) || c['p' + a.e]; c[a.e] = null; return { from, to: null }; }
-  if (typeof a.j !== 'string' || !own(jacks, a.j) || jacks[a.j] !== (c['t' + a.e] || 'rj')) return null; const k = plugged(s, a.j); if (k && !(k[0] === a.c && k[1] === a.e)) return { msg: 'Cette prise est déjà occupée.', kind: 'warn' }; c[a.e] = a.j; c['p' + a.e] = null; return { from, to: a.j };
+  if (a.j == null) {
+    const h = pos(a.h), p = pos(a.p); if (h && c[other(a.e)] == null) { Object.assign(c, { a: null, b: null, pa: null, pb: null, ra: null, rb: null, h }); return { from, to: null }; }
+    c['p' + a.e] = p || c['p' + a.e]; c['r' + a.e] = p && Number.isFinite(a.r) ? +a.r.toFixed(3) : null; c[a.e] = null; c.h = null; return { from, to: null };
+  }
+  if (typeof a.j !== 'string' || !own(jacks, a.j) || jacks[a.j] !== (c['t' + a.e] || 'rj')) return null; const k = plugged(s, a.j); if (k && !(k[0] === a.c && k[1] === a.e)) return { msg: 'Cette prise est déjà occupée.', kind: 'warn' }; c[a.e] = a.j; c['p' + a.e] = c['r' + a.e] = c.h = null; return { from, to: a.j };
 }

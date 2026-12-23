@@ -2,6 +2,7 @@
 import { Vector3, Quaternion, MeshBuilder, TransformNode, Matrix } from '@babylonjs/core';
 import { Geo } from './geo.js';
 import { M, pbr } from './materials.js';
+import { pos, place } from './links.js';
 
 const V = (a) => new Vector3(...a), DT = 1 / 90, FWD = Vector3.Forward(), rot = (q, v) => v.rotateByQuaternionToRef(q, new Vector3()), yaw = (r) => Quaternion.RotationYawPitchRoll(r, 0, 0);
 export const look = (d) => Quaternion.RotationYawPitchRoll(Math.atan2(d.x, d.z), -Math.asin(Math.max(-1, Math.min(1, d.y))), 0);
@@ -33,7 +34,19 @@ export class Rope {
       for (let g = 1; g <= 2; g++) for (let i = 0; i < n - g; i++) { const p = i * 3, q = (i + g) * 3, dx = x[q] - x[p], dy = x[q + 1] - x[p + 1], dz = x[q + 2] - x[p + 2], d = Math.hypot(dx, dy, dz) || 1e-6, L = g === 1 ? seg : seg * 1.72; if (g === 2 && d > L) continue; const wa = W(i), wb = W(i + g), w = wa + wb; if (!w) continue; const f = ((d - L) / d / w) * (g === 1 ? 1 : 0.35); x[p] += dx * f * wa; x[p + 1] += dy * f * wa; x[p + 2] += dz * f * wa; x[q] -= dx * f * wb; x[q + 1] -= dy * f * wb; x[q + 2] -= dz * f * wb; }
       if (it % 4 === 1) for (let i = a; i < z; i++) this.touch(i * 3, r);
     }
-    for (let i = a; i < z; i++) { const j = i * 3; mv = Math.max(mv, Math.abs(x[j] - o[j]) + Math.abs(x[j + 1] - o[j + 1]) + Math.abs(x[j + 2] - o[j + 2])); } this.age += DT; this.calm = mv < 2.2e-4 ? (this.calm || 0) + 1 : 0; if (this.calm > 35 || this.age > 7) this.sleep = true;
+    const cut = this.untangle(W);
+    for (let i = a; i < z; i++) { const j = i * 3; mv = Math.max(mv, Math.abs(x[j] - o[j]) + Math.abs(x[j + 1] - o[j + 1]) + Math.abs(x[j + 2] - o[j + 2])); } this.age += DT; this.calm = mv < 2.2e-4 && !cut ? (this.calm || 0) + 1 : 0; if (this.calm > 35 || this.age > 7) this.sleep = true;
+  }
+  /** Un plateau est plus mince qu'un maillon : si le câble passe au travers, il glisse jusqu'au bord libre le plus proche */
+  untangle(W) {
+    const { x, o, r } = this; let cut = false;
+    for (const b of solids.list) { if (b[4] - b[1] > 0.06) continue; const y = (b[1] + b[4]) / 2;
+      for (let i = 0; i < this.n - 1; i++) {
+        const p = i * 3, q = p + 3, ya = x[p + 1] - y, yb = x[q + 1] - y; if (ya * yb >= 0) continue; const t = ya / (ya - yb), X = x[p] + (x[q] - x[p]) * t, Z = x[p + 2] + (x[q + 2] - x[p + 2]) * t; if (X <= b[0] || X >= b[3] || Z <= b[2] || Z >= b[5]) continue;
+        const free = (u, v) => !solids.list.some((c) => c !== b && u > c[0] && u < c[3] && v > c[2] && v < c[5] && y > c[1] && y < c[4]), E = [[X - b[0], 0, -1, free(b[0] - 0.01, Z)], [b[3] - X, 0, 1, free(b[3] + 0.01, Z)], [Z - b[2], 2, -1, free(X, b[2] - 0.01)], [b[5] - Z, 2, 1, free(X, b[5] + 0.01)]].filter((e) => e[3]).sort((e, f) => e[0] - f[0])[0]; if (!E) continue;
+        cut = true; const m = Math.min(0.012, E[0] + r + 0.002) * E[2]; for (const [k, j] of [[i, p], [i + 1, q]]) if (W(k)) { x[j + E[1]] += m; o[j + E[1]] += m; }
+      } }
+    return cut;
   }
   touch(j, r) {
     const { x, o } = this, rub = (f) => { o[j] += (x[j] - o[j]) * f; o[j + 2] += (x[j + 2] - o[j + 2]) * f; o[j + 1] = x[j + 1]; }; if (x[j + 1] < r) { x[j + 1] = r; rub(0.3); }
@@ -44,7 +57,7 @@ export class Rope {
   draw() {
     const { x, n, path } = this; for (let i = 0; i < n - 1; i++) for (let q = 0; q < 3; q++) { const t = q / 3, P = path[i * 3 + q], c = (k) => { const a = x[Math.max(0, i - 1) * 3 + k], b = x[i * 3 + k], d = x[(i + 1) * 3 + k], e = x[Math.min(n - 1, i + 2) * 3 + k]; return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); }; P.set(c(0), c(1), c(2)); } path.at(-1).copyFrom(this.at(n - 1));
     this.tube = MeshBuilder.CreateTube('cordon', { path, radius: this.r, tessellation: 8, updatable: true, instance: this.tube }, this.st.scene); if (!this.tube.material) { this.tube.material = this.mat; this.tube.parent = this.st.world; this.tube.metadata = { kind: 'cable', id: this.id }; this.tube.receiveShadows = true; } this.tube.refreshBoundingInfo();
-    for (const e of [0, 1]) { const N = this.plugs[e], p = this.pin[e]; if (p) { N.position.copyFrom(p.p); N.rotationQuaternion.copyFrom(p.q); } else { const a = this.at(e ? n - 1 : 0), d = a.subtract(this.at(e ? n - 3 : 2)).normalize(); N.position.copyFrom(a.add(d.scale(this.tail[e]))); N.position.y = Math.max(0.006, N.position.y); N.rotationQuaternion.copyFrom(look(d)); } }
+    for (const e of [0, 1]) { const N = this.plugs[e], p = this.pin[e]; if (p) { N.position.copyFrom(p.p); N.rotationQuaternion.copyFrom(p.q); } else { const a = this.at(e ? n - 1 : 0), d = a.subtract(this.at(e ? n - 3 : 2)).normalize(); N.position.copyFrom(a.add(d.scale(this.tail[e]))); N.position.y = Math.max(under(N.position) + 0.006, N.position.y); N.rotationQuaternion.copyFrom(look(d)); } }
   }
 }
 
@@ -53,7 +66,7 @@ const PLUG = {
   rj(q, m) { q.box(M.rjc, [0.0117, 0.0082, 0.0215], [0, 0, 0], { b: 0.0008 }); for (let i = 0; i < 8; i++) q.box(M.gold, [0.0007, 0.0005, 0.007], [-0.0036 + i * 0.00102, 0.0042, 0.0068], { b: 0 }); q.box(M.rjc, [0.0055, 0.0011, 0.017], [0, -0.0058, -0.002], { r: [0.16, 0, 0], b: 0.0003 }); q.box(m, [0.0128, 0.0105, 0.015], [0, -0.0002, -0.0165], { b: 0.0025 }); q.cyl(m, 0.0072, 0.014, [0, 0, -0.029], { ax: 'z', t: 12 }); },
   c13(q) { const c = '#17191b'; q.box(M.rubber, [0.028, 0.021, 0.03], [0, 0, -0.012], { c, b: 0.004 }); q.box(M.rubber, [0.0235, 0.0165, 0.016], [0, 0, 0.008], { c: '#0c0d0e', b: 0.003 }); q.cyl(M.rubber, 0.017, 0.022, [0, 0, -0.036], { ax: 'z', c, t: 14 }); q.cyl(M.rubber, 0.0115, 0.02, [0, 0, -0.054], { ax: 'z', c, t: 12 }); },
 };
-PLUG.c14 = PLUG.c13; const TAIL = { rj: 0.036, c13: 0.064, c14: 0.064 }, IN = { rj: 0.011, c13: 0.012, c14: 0.012 };
+PLUG.c14 = PLUG.c13; const TAIL = { rj: 0.036, c13: 0.064, c14: 0.064 }, IN = { rj: 0.011, c13: 0.012, c14: 0.012 }, FLAT = { rj: 0.007, c13: 0.011, c14: 0.011 }, COIL = 0.13, posed = (k) => /^pose/.test(k || '');
 
 /** Tous les cordons d'une salle, reliés à l'état partagé s.cords */
 export class Cords {
@@ -63,23 +76,41 @@ export class Cords {
     for (const c in def) { const d = def[c], mat = (st['cord' + d.color] ||= pbr('cord' + d.color, { c: d.color, r: 0.46, coat: 0.2 })), t = [d.ta || 'rj', d.tb || 'rj'], plugs = t.map((k, e) => { const N = new TransformNode(`fiche${c}${e}`, st.scene), q = new Geo(); N.parent = st.world; N.rotationQuaternion = new Quaternion(); PLUG[k](q, mat); N.ms = q.build('f' + c + e, N, st.scene, null); return N; }); this.r[c] = new Rope(st, c, d.len, d.r || 0.0029, mat, plugs, t.map((k) => TAIL[k])); this.r[c].cur = [undefined, undefined]; for (const e of [0, 1]) st.hand.add(this.item(c, e)); }
   }
   pose(j) { const k = this.jacks[j], q = yaw(k.ry); return { p: V(k.p).add(rot(q, FWD).scale(-IN[k.t || 'rj'])), q }; }
+  /** Position tenue d'un bout : dans sa prise, ou posé à plat */
+  spot(S, k) { return S[k] ? this.pose(S[k]) : posed(place(S, k)) ? { p: V(S['p' + k]), q: yaw(S['r' + k]) } : null; }
   item(c, e) {
-    const k = 'ab'[e], R = this.r[c], d = this.def[c], type = d['t' + k] || 'rj', S = () => this.st.s.cords[c], T = this; return {
-      id: `${c}.${k}`, size: 0.014, meshes: R.plugs[e].ms, tip: () => [`${d.name}`, S()[k] ? `${this.o.label(S()[k])}. Cliquer ou tirer pour débrancher` : 'Débranché. Cliquer pour le prendre'], pos: () => R.plugs[e].position, axis: 0.035,
+    const k = 'ab'[e], R = this.r[c], d = this.def[c], type = d['t' + k] || 'rj', S = () => this.st.s.cords[c], T = this, z = 1 - e, far = (p) => { const v = p.subtract(R.root(z)), l = v.length(), m = d.len * 0.97 - 0.02; return l > m ? R.root(z).add(v.scale(m / l)) : null; };
+    return {
+      id: `${c}.${k}`, size: 0.014, meshes: R.plugs[e].ms,
+      /** Un bout libre se ramasse aussi par le câble : la moitié la plus proche s'il est libre des deux côtés */
+      body() { if (S()[k] || R.held?.[e] || R.far?.[e]) return []; const P = R.path, h = P.length >> 1; return S()['ab'[z]] || R.held?.[z] || R.far?.[z] ? P : e ? P.slice(h) : P.slice(0, h); },
+      tip: () => [`${d.name}`, S()[k] ? `${this.o.label(S()[k])}. Cliquer ou tirer pour débrancher` : 'Débranché. Cliquer pour le prendre'], pos: () => R.plugs[e].position, axis: 0.035,
       can: () => !S()[k] || !this.o.can || this.o.can(c, k), refuse: () => this.st.do({ t: 'cord', c, e: k, j: null }), tick: () => (R.held ||= [])[e],
       take() { (R.held ||= [])[e] = true; const n = R.plugs[e]; R.pin[e] = { p: n.position.clone(), q: n.rotationQuaternion.clone() }; R.cur[e] = 'main'; R.wake(); if (S()[k]) T.st.do({ t: 'cord', c, e: k, j: null, p: n.position.asArray() }); },
-      move(p, q) { R.pin[e] = { p, q }; if (R.age > 0.3 || R.sleep) R.wake(); },
-      limit(p) { const o = R.pin[1 - e]; if (!o) return p; const a = R.root(1 - e), v = p.subtract(a), l = v.length(), m = d.len * 0.97 - 0.02; return l > m ? a.add(v.scale(m / l)) : p; },
-      drop(t) { R.held[e] = false; R.wake(); if (t) { R.pin[e] = T.pose(t.id); R.cur[e] = t.id; T.st.do({ t: 'cord', c, e: k, j: t.id }); } else { const p = R.pin[e].p.asArray(); R.pin[e] = null; R.cur[e] = null; T.st.do({ t: 'cord', c, e: k, j: null, p }); } },
+      move(p, q) { R.pin[e] = { p, q }; if (posed(R.cur[z]) && R.pin[z] && far(p)) { const w = R.pin[z].p.asArray(); R.pin[z] = R.cur[z] = null; T.st.do({ t: 'cord', c, e: 'ab'[z], j: null, p: w }); } /* l'autre fiche, simplement posée, suit */ if (R.age > 0.3 || R.sleep) R.wake(); },
+      limit(p) { return (R.pin[z] && !posed(R.cur[z]) && far(p)) || p; },
+      /** Poser sur une surface { p, b : meuble ou null } : enroulé si l'autre bout est libre, sinon la fiche à plat */
+      rest(s, dir) {
+        const r = Math.atan2(dir.x, dir.z), q = yaw(r), p = s.p.clone(); if (S()['ab'[z]] || R.held?.[z] || R.far?.[z]) { p.y += FLAT[type]; return this.limit(p) === p ? { p, q, r, label: 'Poser la fiche ici' } : null; }
+        if (s.b) for (const [a, i] of [['x', 0], ['z', 2]]) { if (s.b[i + 3] - s.b[i] < 2 * COIL) return null; p[a] = Math.max(s.b[i] + COIL, Math.min(s.b[i + 3] - COIL, p[a])); }
+        if (solids.list.some((b) => b !== s.b && b[4] > p.y + 0.01 && b[1] < p.y + 0.03 && p.x > b[0] - COIL && p.x < b[3] + COIL && p.z > b[2] - COIL && p.z < b[5] + COIL)) return null; return { p: p.add(new Vector3(0, 0.03, 0)), q, h: p, label: 'Poser le cordon ici' };
+      },
+      drop(t, f) { R.held[e] = false; R.wake(); if (!t && f?.h) { const h = pos(f.h.asArray()); T.wind(c, h); T.st.do({ t: 'cord', c, e: k, j: null, h }); } else if (!t && f) { const p = pos(f.p.asArray()); R.pin[e] = { p: V(p), q: f.q }; R.cur[e] = 'pose' + p; T.st.do({ t: 'cord', c, e: k, j: null, p, r: f.r }); } else if (t) { R.pin[e] = T.pose(t.id); R.cur[e] = t.id; T.st.do({ t: 'cord', c, e: k, j: t.id }); } else { const p = R.pin[e].p.asArray(); R.pin[e] = null; R.cur[e] = null; T.st.do({ t: 'cord', c, e: k, j: null, p }); } },
       targets: () => Object.keys(this.jacks).filter((j) => (this.jacks[j].t || 'rj') === type && !this.used.has(j)).map((j) => ({ id: j, ...this.pose(j), label: this.o.label(j) })), out: 0.03,
       remote(p) { if (R.held?.[e]) return; if (p) { const o = R.pin[e]; R.far = R.far || []; R.far[e] = true; R.cur[e] = 'main'; R.pin[e] = o ? { p: Vector3.Lerp(o.p, p.p, 0.5), q: Quaternion.Slerp(o.q, p.q, 0.5) } : p; R.wake(); } else if (R.far?.[e]) { R.far[e] = false; T.sync(true); } },
     };
   }
+  /** Le cordon s'enroule là où on le pose */
+  wind(c, h, live = true) {
+    const R = this.r[c], key = 'rond' + h, a = Float64Array.from(R.x); R.pin = [null, null]; R.cur = [key, key]; R.coil(V(h)); if (!live) { R.draw(); return; } const b = Float64Array.from(R.x);
+    const at = (t) => { if (R.cur[0] !== key || R.cur[1] !== key) return; const u = t * t * (3 - 2 * t); for (let i = 0; i < b.length; i++) R.x[i] = R.o[i] = a[i] + (b[i] - a[i]) * u; R.draw(); }; at(0); this.st.tween(0.35, at);
+  }
   get used() { const u = new Set(); for (const c in this.st.s.cords) for (const e of 'ab') u.add(this.st.s.cords[c][e]); return u; }
   sync(live) {
     for (const c in this.r) { const R = this.r[c], S = this.st.s.cords[c], H = this.def[c].home; let init = !live || R.cur[0] === undefined, moved = false;
-      if (init) { this.st.hand?.forget(c + '.a'); this.st.hand?.forget(c + '.b'); R.held = []; R.pin = [0, 1].map((e) => (S['ab'[e]] ? this.pose(S['ab'[e]]) : null)); R.cur = [S.a, S.b]; const f = (e) => (R.pin[e] ? R.root(e) : S['p' + 'ab'[e]] ? V(S['p' + 'ab'[e]]) : R.pin[1 - e] ? R.root(1 - e).add(new Vector3(0.05, -0.3, 0)) : null), a = f(0), b = f(1); if (!a && !b) { R.coil(V(H || [0, 0.9, 0])); R.draw(); } else { R.lay(a || b.add(new Vector3(0.2, 0, 0)), b || a.add(new Vector3(0.2, 0, 0))); R.warm(); } continue; }
-      for (const e of [0, 1]) { if (R.held?.[e] || R.far?.[e]) continue; const j = S['ab'[e]]; if (R.cur[e] === j) continue; moved = true; R.cur[e] = j; if (j) { const to = this.pose(j), from = R.pin[e] || { p: R.plugs[e].position.clone(), q: R.plugs[e].rotationQuaternion.clone() }; this.st.tween(0.16, (k) => { if (R.held?.[e] || R.cur[e] !== j) return; R.pin[e] = { p: Vector3.Lerp(from.p, to.p, k), q: Quaternion.Slerp(from.q, to.q, k) }; R.wake(); }); } else R.pin[e] = null; }
+      if (init) { this.st.hand?.forget(c + '.a'); this.st.hand?.forget(c + '.b'); R.held = []; R.pin = [0, 1].map((e) => this.spot(S, 'ab'[e])); R.cur = [place(S, 'a'), place(S, 'b')]; if (S.h) { this.wind(c, S.h, false); continue; } const f = (e) => (R.pin[e] ? R.root(e) : S['p' + 'ab'[e]] ? V(S['p' + 'ab'[e]]) : R.pin[1 - e] ? R.root(1 - e).add(new Vector3(0.05, -0.3, 0)) : null), a = f(0), b = f(1); if (!a && !b) { R.coil(V(H || [0, 0.9, 0])); R.draw(); } else { R.lay(a || b.add(new Vector3(0.2, 0, 0)), b || a.add(new Vector3(0.2, 0, 0))); R.warm(); } continue; }
+      if (S.h) { if (![0, 1].some((e) => R.held?.[e] || R.far?.[e]) && (R.cur[0] !== place(S, 'a') || R.cur[1] !== place(S, 'b'))) this.wind(c, S.h); continue; }
+      for (const e of [0, 1]) { if (R.held?.[e] || R.far?.[e]) continue; const j = place(S, 'ab'[e]); if (R.cur[e] === j) continue; moved = true; R.cur[e] = j; if (j) { const to = this.spot(S, 'ab'[e]), from = R.pin[e] || { p: R.plugs[e].position.clone(), q: R.plugs[e].rotationQuaternion.clone() }; this.st.tween(0.16, (k) => { if (R.held?.[e] || R.cur[e] !== j) return; R.pin[e] = { p: Vector3.Lerp(from.p, to.p, k), q: Quaternion.Slerp(from.q, to.q, k) }; R.wake(); }); } else R.pin[e] = null; }
       if (moved) R.wake(); }
   }
   tick(dt) { for (const c in this.r) this.r[c].tick(dt); }

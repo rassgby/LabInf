@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../src/network.js';
 import * as C from '../src/cluster.js';
+import { place } from '../src/links.js';
 test('réseau sain : tout le monde accède à tout', () => { const s = N.init(); assert.ok(N.allGood(s)); assert.deepEqual(N.reach(s, 'pc1', '192.168.10.12').path, ['pc1', 'sw', 'pc2']); assert.deepEqual(N.reach(s, 'pc1', '192.168.30.10').path, ['pc1', 'sw', 'r1', 'sw', 'srv']); assert.deepEqual(N.reach(s, 'pc3', '203.0.113.80').path, ['pc3', 'sw', 'r1', 'wan']); });
 test('chaque ticket casse vraiment le poste du plaignant, et se répare', () => {
   const FIX = { cable: { t: 'cord', c: 'd1', e: 'b', j: 'w1' }, wan: { t: 'cord', c: 'o', e: 'b', j: 'wan' }, brassage: { t: 'cord', c: 'p1', e: 'b', j: 'sw1' }, defect: [['d3', 'a', null], ['d3', 'b', null], ['n1', 'a', 'pc3'], ['n1', 'b', 'w5']].map(([c, e, j]) => ({ t: 'cord', c, e, j })), port: { t: 'port', n: 2, on: true }, vlan: { t: 'port', n: 2, vlan: 10 }, trunk: { t: 'trunk', v: 20, on: true }, ip: { t: 'host', h: 'pc1', k: 'ip', v: '192.168.10.11' }, gw: { t: 'host', h: 'pc3', k: 'gw', v: '192.168.20.1' }, acl: { t: 'acl', i: 'a2', on: false }, dns: { t: 'host', h: 'pc2', k: 'dns', v: '192.168.30.10' }, web: { t: 'svc', k: 'web', on: true }, svcdns: { t: 'svc', k: 'dns', on: true } };
@@ -10,6 +11,12 @@ test('chaque ticket casse vraiment le poste du plaignant, et se répare', () => 
 test('les récits des tickets correspondent aux symptômes', () => {
   let s = N.init({ ticket: 'acl' }); assert.ok(N.reach(s, 'pc1', '192.168.30.10').ok); assert.ok(N.web(s, 'pc1', 'www.exemple.org').ok); assert.ok(N.web(s, 'pc3', 'intranet.tp.lan').ok);
   s = N.init({ ticket: 'dns' }); assert.ok(N.reach(s, 'pc2', '203.0.113.80').ok); s = N.init({ ticket: 'trunk' }); assert.ok(N.web(s, 'pc1', 'intranet.tp.lan').ok); s = N.init({ ticket: 'web' }); assert.match(N.command(s, 'pc1', 'web intranet.tp.lan').out[0], /refusé/); assert.ok(N.web(s, 'pc1', 'www.exemple.org').ok); s = N.init({ ticket: 'gw' }); assert.ok(N.reach(s, 'pc3', '192.168.20.1').ok);
+});
+test('un cordon se pose à plat ou enroulé, puis se rebranche', () => {
+  const s = N.init(), P = (o) => N.reduce(s, { t: 'cord', c: 'd1', ...o }), d = () => s.cords.d1; P({ e: 'b', j: null, p: [1, 0.907, -3.5], r: 0.5 }); assert.equal(place(d(), 'b'), 'pose1,0.907,-3.5'); assert.equal(place(d(), 'a'), 'pc1');
+  P({ e: 'b', j: null, h: [1, 0.9, -3.5] }); assert.equal(d().a, 'pc1'); assert.ok(!d().h, 'un cordon encore branché ne s’enroule pas');
+  P({ e: 'a', j: null, p: [0, 1, 0] }); P({ e: 'a', j: null, h: [1, 0.9, -3.5] }); assert.equal(place(d(), 'a'), 'rond1,0.9,-3.5'); assert.equal(place(d(), 'b'), place(d(), 'a'));
+  P({ e: 'a', j: 'pc1' }); assert.equal(place(d(), 'b'), null); P({ e: 'b', j: 'w1' }); assert.equal(N.portOf(s, 'pc1'), 1);
 });
 test('modifier un réglage correct est compté, une action invalide est ignorée', () => { const s = N.init({ ticket: 'web' }); N.reduce(s, { t: 'port', n: 1, on: false }); assert.equal(s.errs, 1); for (const a of [{ t: 'port', n: '__proto__', on: true }, { t: 'host', h: 'pc1', k: 'ip', v: '<b>' }, { t: 'cord', c: 'zz', e: 'a', j: 'sw1' }, { t: 'cord', c: 'd1', e: 'a', j: 'toString' }, { t: 'x' }]) assert.equal(N.reduce(s, a), undefined); });
 test('cluster : parcours complet', () => {

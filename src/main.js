@@ -10,6 +10,7 @@ import { Walk } from './walk.js';
 import { Cutaway } from './cutaway.js';
 import { Zoom, fit } from './zoom.js';
 import { setupXR } from './xr.js';
+import { HEADSET } from './vr.js';
 import { Trace } from './trace.js';
 import { Social } from './social.js';
 import { Presence } from './presence.js';
@@ -19,7 +20,7 @@ import * as R from './rules.js';
 const q = new URLSearchParams(location.search), step = (t) => { document.getElementById('loadt').textContent = t; return new Promise((r) => setTimeout(r, 20)); };
 export async function run(session) {
   if (import.meta.env.DEV && q.has('emu')) { const { XRDevice, metaQuest3 } = await import('iwer'); const d = new XRDevice(metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrdev = d; }
-  const canvas = document.getElementById('c'); const lowQ = q.get('q') === 'low' || (matchMedia('(pointer:coarse)').matches && !q.has('q')); // casques et mobiles : qualité allégée
+  const canvas = document.getElementById('c'); const lowQ = q.get('q') === 'low' || ((HEADSET || matchMedia('(pointer:coarse)').matches) && !q.has('q')); // casques et mobiles : qualité allégée
   const engine = new Engine(canvas, true, { stencil: false, powerPreference: 'high-performance', xrCompatible: true, audioEngine: false }, false); if (engine.webGLVersion < 2) throw new Error('Ce navigateur ne prend pas en charge WebGL 2.');
   const dpr = () => engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio || 1, lowQ ? 1.25 : 2)); dpr();
   const scene = new Scene(engine); scene.clearColor = new Color4(0.08, 0.09, 0.1, 1); scene.skipPointerMovePicking = true;
@@ -83,7 +84,7 @@ export async function run(session) {
     if (q.get('ao') !== '0') { const ao = new SSAO2RenderingPipeline('ao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [cam]); ao.radius = 0.05; ao.totalStrength = 0.95; ao.base = 0.08; ao.samples = 16; ao.maxZ = 6; ao.minZAspect = 0.5; ao.expensiveBlur = true; window.__ao = ao; }
   }
   scene.onBeforeRenderObservable.add(() => { const dt = Math.min(0.05, engine.getDeltaTime() / 1000); if (fly) { fly.t = Math.min(1, fly.t + dt / fly.d); const e = fly.t * fly.t * (3 - 2 * fly.t), L = (a, b) => a + (b - a) * e; cam.target = Vector3.Lerp(fly.t0, fly.t1, e); cam.alpha = L(fly.a0, fly.a1); cam.beta = L(fly.b0, fly.b1); cam.radius = L(fly.r0, fly.r1); if (fly.t >= 1) fly = null; } walk.update(dt); if (!controls.xr) zoom.update(dt); if (settle && !lab.tilting) { settle = false; if (!walk.on && !controls.xr) lab.s.upright ? V.pc() : V.inside(); } soft(Math.min(1, dt * 4));
-    cutaway.update(dt, scene.activeCamera.globalPosition, controls.xr); const t = cam.target; if (!walk.on && !fly) { t.x = Math.max(-1.4, Math.min(1.4, t.x)); t.y = Math.max(0.85, Math.min(1.9, t.y)); t.z = Math.max(-0.6, Math.min(0.55, t.z)); } screen.update(dt); board.update(); ui.frame(); });
+    cutaway.update(dt, scene.activeCamera.globalPosition, controls.xr); const t = cam.target; if (!walk.on && !fly) { t.x = Math.max(-1.4, Math.min(1.4, t.x)); t.y = Math.max(0.85, Math.min(1.9, t.y)); t.z = Math.max(-0.6, Math.min(0.55, t.z)); } screen.update(controls.xr ? dt / 4 : dt); /* en casque, redessiner l'écran moins souvent évite des à-coups */ board.update(); ui.frame(); });
   await step('Éclairage et reflets…'); window.__scene = scene; engine.runRenderLoop(() => scene.render()); await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]); const fitView = () => { dpr(); engine.resize(); }; addEventListener('resize', fitView); new ResizeObserver(fitView).observe(engine.getRenderingCanvas()); /* rattrape aussi un changement de taille survenu pendant le chargement */ await light.bakeEnv();
   Object.assign(window, { __lab: lab, __scene: scene, __ui: ui, __cam: cam, __V: V, __engine: engine, __light: light, __go: go, __walk: walk, __trace: trace });
   lab.start('libre'); V.all();
