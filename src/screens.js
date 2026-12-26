@@ -1,5 +1,5 @@
 // Écran du PC (POST, BIOS, système) et tableau mural interactif (utile surtout en VR).
-import { DynamicTexture, Texture, Color3 } from '@babylonjs/core';
+import { DynamicTexture, Texture, Color3 } from './babylon.js';
 import { M, pbr, txt, canvasTex, FONT } from './materials.js';
 import { Geo } from './geo.js';
 import * as C from './cycle.js';

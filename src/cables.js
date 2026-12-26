@@ -1,5 +1,5 @@
 // Câbles souples : faisceaux de brins recalculés quand leurs extrémités bougent.
-import { Mesh, VertexData, Vector3, Quaternion, TransformNode, Color4, Color3 } from '@babylonjs/core';
+import { Mesh, VertexData, Vector3, Quaternion, TransformNode, Color4, Color3 } from './babylon.js';
 import { Geo } from './geo.js';
 import { M } from './materials.js';
 import { MB } from './models.js';

@@ -1,5 +1,5 @@
 // Souris / tactile : survol, clic, glisser-déposer en 3D.
-import { PointerEventTypes, Plane, Vector3, Quaternion, Matrix, Color3 } from '@babylonjs/core';
+import { PointerEventTypes, Plane, Vector3, Quaternion, Matrix, Color3 } from './babylon.js';
 import * as R from './rules.js';
 import { BENCH } from './room.js';
 import { CABLE_DEF } from './cables.js';

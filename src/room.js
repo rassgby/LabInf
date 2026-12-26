@@ -1,5 +1,5 @@
 // Salle de TP : murs, plafonniers, établi, écran, panneau d'outils, tableau.
-import { TransformNode, SpotLight, HemisphericLight, Vector3, ShadowGenerator, ReflectionProbe, HDRFiltering, Constants, Color3, CubeMapToSphericalPolynomialTools, SphericalPolynomial } from '@babylonjs/core';
+import { TransformNode, SpotLight, HemisphericLight, Vector3, ShadowGenerator, ReflectionProbe, HDRFiltering, Constants, Color3, CubeMapToSphericalPolynomialTools, SphericalPolynomial } from './babylon.js';
 import { Geo, rng } from './geo.js';
 import { M, pbr, label, canvasTex, normalTex, txt } from './materials.js';
 
@@ -99,7 +99,8 @@ export async function lighting(scene, room, hiQ, at = {}) {
   // réflexions : la salle elle-même est capturée puis pré-filtrée
   const probe = new ReflectionProbe('env', hiQ ? 512 : 256, scene, true, true, true); probe.renderList.push(...room.meshes); probe.position = new Vector3(...(at.probe || [0, 1.45, -0.5])); 
   return { hemi, key, fill, sh, probe, async bakeEnv() {
-    await new Promise((r) => { let n = 0, last = performance.now(); const o = scene.onAfterRenderObservable.add(() => { last = performance.now(); probe.cubeTexture.render(); if (++n > 40) { scene.onAfterRenderObservable.remove(o); clearInterval(iv); r(); } });
+    // on s'arrête dès que tous les matériaux de la salle sont prêts à être capturés (41 images au plus)
+    await new Promise((r) => { let n = 0, last = performance.now(); const o = scene.onAfterRenderObservable.add(() => { last = performance.now(); probe.cubeTexture.render(); if (++n > 40 || (n > 2 && probe.cubeTexture.isReadyForRendering())) { scene.onAfterRenderObservable.remove(o); clearInterval(iv); r(); } });
       const iv = setInterval(() => { if (performance.now() - last > 250) { last = performance.now(); for (let i = 0; i < 12 && n <= 40; i++) scene.render(); } }, 300); }); // onglet en arrière-plan : le navigateur suspend le rendu
     probe.cubeTexture._shouldRender = () => false; // capture unique : sinon la salle se refléterait dans sa propre texture
     let sp = null; try { sp = await CubeMapToSphericalPolynomialTools.ConvertCubeMapTextureToSphericalPolynomial(probe.cubeTexture); } catch (e) { console.warn(e); }

@@ -20,6 +20,9 @@ const split = (k, side, form) => show('split', k, `<section class="room">${photo
 const fail = (t) => { const e = home.querySelector('.err'); if (e) { e.textContent = t; e.hidden = false; } };
 const busy = (f, v) => { const b = f.querySelector('[type=submit]'); b.disabled = v; };
 
+/** Télécharge le moteur 3D pendant que l'on choisit sa salle ou saisit son nom (sauf en mode économie de données) */
+const preload = () => { if (navigator.connection?.saveData) return; const go = () => import('./babylon.js').catch(() => {}); if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); }; // après les photos de l'accueil
+
 async function enter(s) {
   home.hidden = true; home.innerHTML = ''; const S = SUBJECTS[s.room.subject], L = document.getElementById('load'); L.hidden = false; L.dataset.s = s.room.subject; L.style.backgroundImage = `url("${S.img}")`; L.style.backgroundPosition = S.at; L.querySelector('b').textContent = s.solo ? S.name : s.room.title; document.getElementById('loadt').textContent = S.load; document.title = `${s.room.title} · ${S.short}`;
   if (!s.solo) history.replaceState(null, '', `?salle=${s.room.code}${['q', 'emu', 'ao'].filter((k) => q.has(k)).map((k) => `&${k}=${encodeURIComponent(q.get(k))}`).join('')}`);
@@ -28,6 +31,7 @@ async function enter(s) {
 async function choose() {
   await show('pick', null, `<header><h1 tabindex="-1">Choisissez votre salle</h1>${SOLO ? '' : `<form class="join"><label for="acces">Vous avez reçu un code ?</label><input id="acces" name="acces" maxlength="5" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="characters" spellcheck="false" placeholder="K7M2P" required><button type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form>`}</header>
   <main class="panes">${Object.entries(SUBJECTS).map(([k, s]) => `<button data-s="${k}"><span class="frame">${photo(k)}</span><span class="tint"><b>${s.name}</b><span>${s.what}</span></span></button>`).join('')}</main>`);
+  preload();
   home.querySelector('.panes').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; b.classList.add('go'); history.pushState({ k: b.dataset.s }, ''); if (SOLO) enter(new Solo(b.dataset.s)); else create(b.dataset.s); };
   if (SOLO) return;
   home.querySelector('.join').onsubmit = async (e) => { e.preventDefault(); const c = home.querySelector('#acces').value.trim().toUpperCase(); busy(e.target, true); const p = await Session.peek(c); if (!home.querySelector('.join')) return; busy(e.target, false); if (!p) fail('Serveur de salles injoignable.'); else if (!p.ok) fail('Aucune salle ouverte avec ce code.'); else { history.pushState({}, ''); join(p); } };
@@ -48,6 +52,7 @@ async function share(s) {
 async function join(p) {
   const S = SUBJECTS[p.subject]; await split(p.subject, `<b>${esc(p.title)}</b><p>${S.name}. Salle ouverte par ${esc(p.by)}.</p>`, `<h1 tabindex="-1">Rejoignez l’équipe</h1><p class="lead">${p.names.length ? `Déjà dans la salle : ${esc(p.names.join(', '))}.` : 'Personne n’est connecté pour l’instant.'}</p>
   <form>${field('name', 'Votre nom', { v: mem.get('nom'), ac: 'name', ph: 'Moussa Diop', req: true })}${field('group', 'Classe ou groupe', { v: mem.get('groupe'), ph: 'DUT 2, groupe B' })}<p class="err" role="alert" hidden></p><button class="go" type="submit">Entrer dans la salle</button></form>`);
+  preload();
   home.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const name = home.querySelector('#name').value.trim(), group = home.querySelector('#group').value.trim(); mem.set('nom', name); mem.set('groupe', group); busy(e.target, true); const s = new Session(); try { await s.open({ t: 'join', code: p.code, name, group }); enter(s); } catch (x) { fail(x.message); busy(e.target, false); } };
 }
 async function start() {

@@ -1,5 +1,5 @@
 // La main : viser, saisir, porter, présenter devant une prise, enficher ou lâcher. Souris, doigt et manettes VR.
-import { Vector3, Quaternion, Matrix } from '@babylonjs/core';
+import { Vector3, Quaternion, Matrix } from './babylon.js';
 import { makeGlove } from './xr.js';
 import { look, hitSolid, solids, under } from './rope.js';
 import { inRoom } from './walk.js';

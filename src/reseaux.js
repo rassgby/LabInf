@@ -1,5 +1,5 @@
 // Salle Réseaux : une vraie baie, un brassage, des prises de bureau et des cordons que l'on débranche à la main.
-import { TransformNode, Vector3, MeshBuilder, Curve3 } from '@babylonjs/core';
+import { TransformNode, Vector3, MeshBuilder, Curve3 } from './babylon.js';
 import { Stage, shell, screen } from './stage.js';
 import { Geo } from './geo.js';
 import { M, pbr, label, txt } from './materials.js';

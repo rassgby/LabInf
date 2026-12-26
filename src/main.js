@@ -1,4 +1,4 @@
-import { Engine, Scene, ArcRotateCamera, Vector3, Color3, Color4, PointLight, DefaultRenderingPipeline, SSAO2RenderingPipeline, ImageProcessingConfiguration } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, Vector3, Color3, Color4, PointLight, DefaultRenderingPipeline, SSAO2RenderingPipeline, ImageProcessingConfiguration } from './babylon.js';
 import { initMaterials, M, pbr, label, txt } from './materials.js';
 import { buildRoom, roomMaterials, lighting, BENCH } from './room.js';
 import { Lab } from './lab.js';

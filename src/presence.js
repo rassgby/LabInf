@@ -1,5 +1,5 @@
 // Les autres participants dans la scène : tête et buste, nom, pointeur, mains en VR, objet tenu.
-import { TransformNode, Vector3, Quaternion, MeshBuilder, DynamicTexture, Texture, Mesh, PointerEventTypes } from '@babylonjs/core';
+import { TransformNode, Vector3, Quaternion, MeshBuilder, DynamicTexture, Texture, Mesh, PointerEventTypes } from './babylon.js';
 import { pbr, FONT } from './materials.js';
 
 const r3 = (v) => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)], num = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 50), V = (a) => new Vector3(...a);

@@ -1,5 +1,5 @@
 // Zoom vers ce que l'on vise. Autour de l'établi la caméra s'approche ; en marchant, le regard se resserre (comme une loupe).
-import { Matrix, Vector3 } from '@babylonjs/core';
+import { Matrix, Vector3 } from './babylon.js';
 
 export const FOV = 0.8, MIN_FOV = 0.14, CLOSE = 0.13;
 const BOX = [[-1.4, 1.4], [0.85, 1.9], [-0.6, 0.55]]; // limites du point visé autour de l'établi, voir main.js

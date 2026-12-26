@@ -1,5 +1,5 @@
 // Flèche jaune qui désigne un objet, commune aux trois salles : étape guidée, indice, tutoriel.
-import { TransformNode, Vector3, Quaternion } from '@babylonjs/core';
+import { TransformNode, Vector3, Quaternion } from './babylon.js';
 import { Geo } from './geo.js';
 import { M } from './materials.js';
 

@@ -1,5 +1,5 @@
 // Confort en casque, commun aux trois salles : taille réglable, main dans l'axe de la manette, éclairage frontal, qualité adaptée.
-import { Vector3, Quaternion, Color3 } from '@babylonjs/core';
+import { Vector3, Quaternion, Color3 } from './babylon.js';
 
 const UA = globalThis.navigator?.userAgent || '', KEY = 'vr.taille';
 /** Navigateur d'un casque autonome : toujours la version allégée, même s'il ne se déclare pas tactile */

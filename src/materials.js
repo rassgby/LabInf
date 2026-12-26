@@ -1,4 +1,4 @@
-import { PBRMaterial, Color3, DynamicTexture, Texture, Material } from '@babylonjs/core';
+import { PBRMaterial, Color3, DynamicTexture, Texture, Material } from './babylon.js';
 import { rng } from './geo.js';
 
 export const M = {};

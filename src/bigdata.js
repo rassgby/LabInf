@@ -1,5 +1,5 @@
 // Salle Big Data : trois baies que l'on contourne. Disques extractibles et boutons en façade, cordons réseau et secteur à l'arrière.
-import { TransformNode, Vector3, Quaternion, MeshBuilder, Curve3, PointLight, Color3 } from '@babylonjs/core';
+import { TransformNode, Vector3, Quaternion, MeshBuilder, Curve3, PointLight, Color3 } from './babylon.js';
 import { Stage, shell, screen } from './stage.js';
 import { Geo } from './geo.js';
 import { M, pbr, label, txt } from './materials.js';

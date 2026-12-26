@@ -129,6 +129,7 @@ npm start
 | `src/lab.js` | Gestes et animations |
 | `src/controls.js`, `src/xr.js` | Souris et tactile, casque VR |
 | `src/vr.js` | Confort en casque, commun aux trois salles : taille, tenue en main, éclairage, fluidité |
+| `src/babylon.js`, `src/babylon-xr.js` | Parties de Babylon.js utilisées (ne jamais importer `@babylonjs/core` directement : 7 Mo) ; casque chargé à part |
 | `src/room.js`, `src/materials.js` | Salle, lumière, matériaux |
 | `src/screens.js`, `src/ui.js` | Écran du PC, tableau mural, interface |
 

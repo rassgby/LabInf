@@ -1,5 +1,5 @@
 // L'atelier : relie les règles (rules.js) aux objets 3D, joue les gestes et les animations.
-import { TransformNode, Vector3, Quaternion, Mesh, Matrix, Color3 } from '@babylonjs/core';
+import { TransformNode, Vector3, Quaternion, Mesh, Matrix, Color3 } from './babylon.js';
 import * as R from './rules.js';
 import { buildPC, SLOT_POSE, SCREW_POSE } from './models.js';
 import { Cable, CABLE_DEF, v3 } from './cables.js';

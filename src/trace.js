@@ -1,5 +1,5 @@
 // Vue 3D du trajet d'une instruction : panneaux « processeur agrandi » et « mémoire », pistes lumineuses, paquet animé.
-import { DynamicTexture, Texture, TransformNode, Vector3, MeshBuilder, Mesh } from '@babylonjs/core';
+import { DynamicTexture, Texture, TransformNode, Vector3, MeshBuilder, Mesh } from './babylon.js';
 import * as C from './cycle.js';
 import { M, pbr, txt } from './materials.js';
 import { Geo } from './geo.js';
@@ -17,7 +17,7 @@ export class Trace {
   constructor(scene, lab) {
     this.scene = scene; this.lab = lab; this.root = new TransformNode('trace', scene); this.panels = {};
     for (const [k, P, t] of [['cpu', CPU, 'cpuT'], ['mem', MEM, 'memT']]) {
-      const tex = new DynamicTexture(t, { width: P.w, height: P.h }, scene, true, Texture.TRILINEAR_SAMPLINGMODE); tex.anisotropicFilteringLevel = 8; const m = pbr(t + 'M', { c: '#050607', r: 0.5, emTex: tex, noShadow: true }); m.emissiveIntensity = 0.95;
+      const tex = new DynamicTexture(t, { width: P.w, height: P.h }, scene, true, Texture.TRILINEAR_SAMPLINGMODE); tex.anisotropicFilteringLevel = 8; tex.update(); /* jamais envoyée au GPU, une texture bloque scene.whenReadyAsync() */ const m = pbr(t + 'M', { c: '#050607', r: 0.5, emTex: tex, noShadow: true }); m.emissiveIntensity = 0.95;
       const n = new TransformNode('tr_' + k, scene), sy = (P.sx * P.h) / P.w, g = new Geo(); n.parent = this.root; n.position.set(P.x, 1.335, 0.2); n.rotation.x = 0.3; g.quad(m, [P.sx, sy], [0, 0, 0], { r: [-H, 0, 0] }); g.box(M.anod, [P.sx + 0.012, sy + 0.012, 0.006], [0, 0, 0.0045], { c: '#2c3438', b: 0.002 });
       g.build('tr_' + k, n, scene, { kind: 'cy', id: k }, { noCast: true }); this.panels[k] = { P, n, tex, sy };
     }
@@ -27,7 +27,7 @@ export class Trace {
     const cg = new Geo(); cg.box(M.ghostHit, [0.054, 0.012, 0.052], [0.076, 0.007, -0.05], { b: 0 }); this.chip = cg.build('chipHit', mb, scene, { kind: 'cy', id: 'chipset' }, { noCast: true });
     // paquet : bille lumineuse et étiquette
     this.pk = new TransformNode('paquet', scene); this.ball = MeshBuilder.CreateSphere('bille', { diameter: 0.011, segments: 12 }, scene); this.pm = pbr('paquetM', { c: '#000000', em: '#ffffff', noShadow: true }); this.ball.material = this.pm; this.ball.parent = this.pk; this.ball.isPickable = false;
-    this.lt = new DynamicTexture('paquetT', { width: 512, height: 96 }, scene, true); const lm = pbr('paquetL', { c: '#050607', r: 0.6, emTex: this.lt, noShadow: true }); this.tag = MeshBuilder.CreatePlane('etiquette', { width: 0.128, height: 0.024 }, scene); this.tag.material = lm; this.tag.parent = this.pk; this.tag.position.y = 0.021; this.tag.billboardMode = Mesh.BILLBOARDMODE_ALL; this.tag.isPickable = false; this.tag.renderingGroupId = this.ball.renderingGroupId = 1;
+    this.lt = new DynamicTexture('paquetT', { width: 512, height: 96 }, scene, true); this.lt.update(); const lm = pbr('paquetL', { c: '#050607', r: 0.6, emTex: this.lt, noShadow: true }); this.tag = MeshBuilder.CreatePlane('etiquette', { width: 0.128, height: 0.024 }, scene); this.tag.material = lm; this.tag.parent = this.pk; this.tag.position.y = 0.021; this.tag.billboardMode = Mesh.BILLBOARDMODE_ALL; this.tag.isPickable = false; this.tag.renderingGroupId = this.ball.renderingGroupId = 1;
     this.hide(); lab.on('start', (m) => (m === 'instruction' ? this.show() : this.hide()));
   }
   show() { this.c = this.lab.cycle = C.createCycle(); this.sel = null; this.queue = []; this.busy = false; this.demo = false; this.last = null; this.on = true; this.root.setEnabled(true); this.chip.forEach((m) => m.setEnabled(true)); for (const b of Object.values(this.bus)) b.mesh.setEnabled(true); this.glow(null); this.pk.setEnabled(false); this.links(); this.refresh(); }

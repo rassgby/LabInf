@@ -1,6 +1,6 @@
 // Modèles 3D des composants, à l'échelle 1:1 (mètres).
 // Repère boîtier couché : X = arrière(-) → avant(+), Y = vers l'ouverture, Z = bas(-) → haut(+) du boîtier.
-import { TransformNode, Vector3 } from '@babylonjs/core';
+import { TransformNode, Vector3 } from './babylon.js';
 import { Geo, rect, circle, rng } from './geo.js';
 import { M, pbr, label, canvasTex, normalTex, txt, barcode, traces } from './materials.js';
 

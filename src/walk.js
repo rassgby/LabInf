@@ -1,5 +1,5 @@
 // Déplacement libre dans la salle : marche à hauteur d'homme et collisions (vue du dessus).
-import { Vector3 } from '@babylonjs/core';
+import { Vector3 } from './babylon.js';
 
 const R = 0.24, EYE = 1.65, NEAR = 0.05;
 const POSTS = [[-1.9, -3.1], [1.9, -3.1], [-1.9, -5.0], [1.9, -5.0]];

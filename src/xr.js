@@ -1,5 +1,5 @@
 // Mode casque : mains gantées, saisie proche ou à distance, outils tenus, vibrations, messages.
-import { WebXRDefaultExperience, MeshBuilder, TransformNode, Vector3, Quaternion, Matrix, Ray, DynamicTexture, StandardMaterial, Color3 } from '@babylonjs/core';
+import { MeshBuilder, TransformNode, Vector3, Quaternion, Matrix, Ray, DynamicTexture, StandardMaterial, Color3 } from './babylon.js';
 import * as R from './rules.js';
 import { Geo } from './geo.js';
 import { resolve } from './walk.js';
@@ -18,7 +18,7 @@ export const makeGlove = (scene, side) => {
 export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))) return null;
   const floor = MeshBuilder.CreateGround('xrFloor', { width: 8, height: 6.6 }, scene); floor.position.set(0, 0.004, -2.9); floor.visibility = 0; floor.isPickable = true;
-  const xr = await WebXRDefaultExperience.CreateAsync(scene, {
+  const { WebXRDefaultExperience } = await import('./babylon-xr.js'), xr = await WebXRDefaultExperience.CreateAsync(scene, {
     floorMeshes: [floor], teleportationOptions: { forceHandedness: 'right' }, outputCanvasOptions, disableDefaultUI: true, disableNearInteraction: true, inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
     handSupportOptions: { handMeshes: { disableDefaultMeshes: true }, jointMeshes: { scaleFactor: 0.85 } },
   });

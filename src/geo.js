@@ -1,6 +1,6 @@
 // Petit modeleur procédural : on accumule des formes par matériau, puis on fusionne
 // en un seul maillage par matériau (peu d'appels de rendu, indispensable en VR).
-import { VertexData, Matrix, Quaternion, Vector3, Color3, Mesh, MeshBuilder } from '@babylonjs/core';
+import { VertexData, Matrix, Quaternion, Vector3, Color3, Mesh, MeshBuilder } from './babylon.js';
 import earcut from 'earcut';
 
 const WIND = (() => {

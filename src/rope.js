@@ -1,5 +1,5 @@
 // Câbles souples : corde simulée (Verlet), fiches aux deux bouts, prises, sol et meubles. Chaque poste calcule la sienne.
-import { Vector3, Quaternion, MeshBuilder, TransformNode, Matrix } from '@babylonjs/core';
+import { Vector3, Quaternion, MeshBuilder, TransformNode, Matrix } from './babylon.js';
 import { Geo } from './geo.js';
 import { M, pbr } from './materials.js';
 import { pos, place } from './links.js';
