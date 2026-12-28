@@ -1,2 +1,5 @@
 node_modules
 dist
+blender/scene-*.json
+blender/__pycache__
+*.blend1

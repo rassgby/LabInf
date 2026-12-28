@@ -1,5 +1,6 @@
 import { PBRMaterial, Color3, DynamicTexture, Texture, Material } from './babylon.js';
 import { rng } from './geo.js';
+import { enPartant } from './vie.js';
 
 export const M = {};
 let scene;
@@ -63,7 +64,7 @@ export function barcode(c, x, y, w, h, seed = 1, col = '#111') {
 }
 
 export function initMaterials(s) {
-  scene = s;
+  scene = s; enPartant(() => { for (const k in M) delete M[k]; });
   const R = rng(7);
   const grain = (n, a, sz = 1) => (c, w, h) => { for (let i = 0; i < n; i++) { const v = Math.floor(128 + (R() - 0.5) * a); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(R() * w, R() * h, sz + R() * sz, sz + R() * sz); } };
   const fine = normalTex('fineN', 256, 256, grain(26000, 110), 1.1, { scale: [40, 40] });

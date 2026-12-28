@@ -11,6 +11,9 @@
     "build:solo": "vite build --mode solo",
     "preview": "vite preview",
     "start": "node server/index.js",
+    "blender:scene": "node blender/scene.mjs",
+    "blender:serveur": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b --python-exit-code 1 --python blender/serveur.py",
+    "blender:lumiere": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b --python-exit-code 1 --python blender/lumiere.py -- bigdata",
     "test": "node --test tests/"
   },
   "dependencies": {

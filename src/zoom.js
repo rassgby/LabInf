@@ -1,5 +1,6 @@
 // Zoom vers ce que l'on vise. Autour de l'établi la caméra s'approche ; en marchant, le regard se resserre (comme une loupe).
 import { Matrix, Vector3 } from './babylon.js';
+import { addEventListener } from './vie.js';
 
 export const FOV = 0.8, MIN_FOV = 0.14, CLOSE = 0.13;
 const BOX = [[-1.4, 1.4], [0.85, 1.9], [-0.6, 0.55]]; // limites du point visé autour de l'établi, voir main.js
@@ -27,6 +28,10 @@ export class Zoom {
       if (blocked()) return; e.preventDefault(); onUse(); walk.aim = null; const px = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
       this.push(clamp(-px * (e.ctrlKey ? 0.012 : 0.0022), -0.35, 0.35), e.clientX, e.clientY); // ctrlKey : pincement sur pavé tactile
     }, { passive: false });
+    // à deux doigts en marchant : Babylon ne sait pincer que pour s'approcher d'un objet
+    const el = scene.getEngine().getRenderingCanvas(), T = new Map(); let gap = 0;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { T.set(e.pointerId, e); gap = 0; } }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { T.delete(e.pointerId); gap = 0; });
+    el.addEventListener('pointermove', (e) => { if (!T.has(e.pointerId)) return; T.set(e.pointerId, e); if (T.size !== 2 || !walk.on || blocked()) return; const [a, b] = [...T.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (gap > 0 && d > 0) { onUse(); walk.aim = null; this.push(clamp(Math.log(d / gap) * 1.2, -0.35, 0.35), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); } gap = d; });
   }
   /** k > 0 : approcher. (x, y) : point de l'écran à garder en place, le centre par défaut */
   push(k, x = innerWidth / 2, y = innerHeight / 2) {
@@ -43,7 +48,7 @@ export class Zoom {
   }
   update(dt) {
     if (!this.left) return; const c = this.cam, w = this.walk; let q = this.left * (1 - Math.exp(-dt * 13)); if (Math.abs(this.left) < 0.004) q = this.left; this.left -= q; const s = Math.exp(-q);
-    if (w.on) { const e = this.scene.getEngine(), f = clamp(c.fov * s, MIN_FOV, FOV), [a, b] = keepAim(c.alpha, c.beta, c.fov, f, e.getAspectRatio(c), ...this.n); c.fov = f; c.alpha = a; c.beta = clamp(b, c.lowerBetaLimit, c.upperBetaLimit); return; }
+    if (w.on) { const e = this.scene.getEngine(), f = clamp(c.fov * s, MIN_FOV, Math.max(w.fov || FOV, c.fov)), [a, b] = keepAim(c.alpha, c.beta, c.fov, f, e.getAspectRatio(c), ...this.n); c.fov = f; c.alpha = a; c.beta = clamp(b, c.lowerBetaLimit, c.upperBetaLimit); return; }
     const r = clamp(c.radius * s, CLOSE, c.upperRadiusLimit), k = r / c.radius, t = this.p ? this.p.add(c.target.subtract(this.p).scale(k)) : c.target;
     if (k > 1 && this.out?.(t.add(c.position.subtract(c.target).scale(k)))) { this.left = 0; return; }
     c.target.copyFrom(t); c.radius = r; // copyFrom : affecter target recalculerait les angles

@@ -29,7 +29,7 @@ test('Big Data : les gestes suivent le modèle du cluster jusqu’à la carte fi
   const b = C.BLOCKS.find((k) => C.live(st.s, k).length === 2); assert.match(c.text(), new RegExp(`Bloc ${b[1]}`)); assert.equal(c.step.ui(c.c()), `#steps [data-act="block:${b}"]`); st.blk = b; const noeuds = [...c.step.ui(c.c()).matchAll(/node:(\w+)/g)].map((m) => m[1]); assert.ok(noeuds.length); for (const n of noeuds) assert.ok(!st.s.blocks[b].includes(n) && C.room(st.s, n).length);
   geste(w, { t: 'copy', b, n: noeuds[0], from: C.live(st.s, b)[0] }); fini(c); assert.equal(c.step.id, 'remettre'); assert.match(c.text(), /reprendre/); x.tient = 'disk.dn1-1'; assert.match(c.text(), /logement vide/); c.tick(0.01); assert.deepEqual(x.cible, { prise: 'dn1.1' });
   geste(w, { t: 'disk', d: 'dn1-1', at: 'dn1.1' }); x.tient = null; fini(c); assert.equal(c.step.id, 'debrancher'); const j = st.s.cords.e_dn1.a; geste(w, { t: 'cord', c: 'e_dn1', e: 'a', j: null, p: [0, 0, 0] }); fini(c); assert.equal(c.step.id, 'brancher'); geste(w, { t: 'cord', c: 'e_dn1', e: 'a', j }); fini(c); assert.equal(c.step.id, 'bouton');
-  geste(w, { t: 'btn', n: 'dn3' }); c.tick(0.1); assert.equal(c.ok, 0, 'éteindre ne suffit pas'); geste(w, { t: 'btn', n: 'dn3' }); fini(c); assert.ok(c.end); assert.ok(c.view().b.some((k) => k.id === 'start:parcours'));
+  geste(w, { t: 'btn', n: 'dn3' }); c.tick(0.1); assert.equal(c.ok, 0, 'éteindre ne suffit pas'); geste(w, { t: 'btn', n: 'dn3' }); fini(c); assert.equal(c.step.id, 'assise'); c.did('assis'); fini(c); assert.ok(c.end); assert.ok(c.view().b.some((k) => k.id === 'start:parcours'));
 });
 
 test('Réseaux : ping, débranchement et rebranchement réels', () => {

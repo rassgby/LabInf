@@ -4,6 +4,7 @@ import * as C from './cycle.js';
 import { M, pbr, txt } from './materials.js';
 import { Geo } from './geo.js';
 import { MB } from './models.js';
+import { transfert } from './tables.js';
 
 const H = Math.PI / 2, COL = { adresse: '#5fb8ff', instruction: '#f2b705', 'donnée': '#62d694' };
 const CPU = { w: 1024, h: 760, x: -0.565, sx: 0.4 }, MEM = { w: 620, h: 760, x: -0.222, sx: 0.4 * 620 / 1024 };
@@ -30,7 +31,9 @@ export class Trace {
     this.lt = new DynamicTexture('paquetT', { width: 512, height: 96 }, scene, true); this.lt.update(); const lm = pbr('paquetL', { c: '#050607', r: 0.6, emTex: this.lt, noShadow: true }); this.tag = MeshBuilder.CreatePlane('etiquette', { width: 0.128, height: 0.024 }, scene); this.tag.material = lm; this.tag.parent = this.pk; this.tag.position.y = 0.021; this.tag.billboardMode = Mesh.BILLBOARDMODE_ALL; this.tag.isPickable = false; this.tag.renderingGroupId = this.ball.renderingGroupId = 1;
     this.hide(); lab.on('start', (m) => (m === 'instruction' ? this.show() : this.hide()));
   }
-  show() { this.c = this.lab.cycle = C.createCycle(); this.sel = null; this.queue = []; this.busy = false; this.demo = false; this.last = null; this.on = true; this.root.setEnabled(true); this.chip.forEach((m) => m.setEnabled(true)); for (const b of Object.values(this.bus)) b.mesh.setEnabled(true); this.glow(null); this.pk.setEnabled(false); this.links(); this.refresh(); }
+  show(c = C.createCycle(), last = null) { this.c = this.lab.cycle = c; this.shown = this.sel = null; this.queue = []; this.busy = false; this.demo = false; this.last = last; this.on = true; this.root.setEnabled(true); this.chip.forEach((m) => m.setEnabled(true)); for (const b of Object.values(this.bus)) b.mesh.setEnabled(true); this.glow(null); this.pk.setEnabled(false); this.links(); this.refresh(); }
+  /** Reprend le programme d'une autre table là où il en était */
+  pose(c, last) { if (c) this.show(c, last); else if (this.on) this.hide(); }
   hide() { this.on = false; this.lab.cycle = null; this.busy = false; this.root.setEnabled(false); this.pk.setEnabled(false); this.chip.forEach((m) => m.setEnabled(false)); for (const b of Object.values(this.bus)) b.mesh.setEnabled(false); }
   links() { // traits entre chaque panneau et la vraie pièce
     if (this.link) return; const m = pbr('lienM', { c: '#000000', em: '#7d8a92', alpha: 0.55 }); this.link = ['cpu', 'mem'].map((k) => { const t = MeshBuilder.CreateTube('lien', { path: [this.foot(k), this.chipTop(k)], radius: 0.0009, tessellation: 6 }, this.scene); t.material = m; t.parent = this.root; t.isPickable = false; return t; });
@@ -51,7 +54,7 @@ export class Trace {
     if (this.busy || C.finished(this.c)) return false; const L = this.lab; if (this.sel === id) { this.sel = null; L.audio.tap(); this.refresh(); return true; }
     if (!this.sel) { this.sel = id; L.audio.tap(); this.refresh(); return true; }
     const from = this.sel; this.sel = null; const r = C.check(this.c, from, id); if (!r.ok) { L.stats.errors++; L.audio.error(); L.emit('msg', r.reason, 'warn'); this.refresh(); return true; }
-    if (L.share && !L.share.ses.solo) { L.share.ses.do({ t: 'cy', from, to: id }); this.refresh(); } else this.send(r.step); return true;
+    if (L.share && !L.share.ses.solo) { L.share.ses.do({ t: 'cy', k: L.share.k, from, to: id }); this.refresh(); } else this.send(r.step); return true;
   }
   send(st, done) {
     this.busy = true; this.sel = null; const col = COL[st.kind], P = this.route(st), D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Vector3.Distance(P[i], P[i - 1]) + 1e-5); const far = P.length > 2, c = this.lt.getContext();
@@ -62,11 +65,11 @@ export class Trace {
     });
   }
   /** Déroule l'instruction en cours sans l'étudiant (compte comme des indices) */
-  play() { if (this.busy || this.demo || !C.stepOf(this.c)) return; if (this.lab.share && !this.lab.share.ses.solo) this.lab.share.ses.do({ t: 'demo' }); else this.run(true); }
+  play() { if (this.busy || this.demo || !C.stepOf(this.c)) return; if (this.lab.share && !this.lab.share.ses.solo) this.lab.share.ses.do({ t: 'demo', k: this.lab.share.k }); else this.run(true); }
   label(id) { return C.nameOf(String(id)); }
   /** Transferts décidés par l'équipe : joués l'un après l'autre, dans l'ordre du serveur */
   remote(x, live) {
-    if (!this.on) return; if (!live) { const go = (f, t) => { const r = C.check(this.c, f, t); if (r.ok) this.last = C.advance(this.c); }; if (x.demo) { const i = C.stepOf(this.c)?.i; for (let s; (s = C.stepOf(this.c)) && s.i === i;) go(s.from, s.to); } else if (C.nameOf(x.from)) go(x.from, x.to); this.refresh(); return; }
+    if (!this.on) return; if (!live) { this.last = transfert(this.c, x) || this.last; this.refresh(); return; }
     this.queue.push(x); this.next();
   }
   next() { if (this.busy || this.demo || !this.queue.length || C.finished(this.c)) return; const x = this.queue.shift(); if (x.demo) return this.run(x.mine); const r = C.check(this.c, x.from, x.to); if (r.ok) this.send(r.step); else this.next(); }

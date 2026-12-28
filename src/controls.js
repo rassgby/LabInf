@@ -22,10 +22,10 @@ export class Controls {
       case 'screw': { const p = d.id.split(':')[0]; return [s.screws[d.id] ? `Vis : ${R.PARTS[p].name}` : s.parts[p] ? 'Trou de vis' : 'Vis', s.parts[p] ? (s.screws[d.id] ? 'Cliquer pour dévisser' : 'Cliquer pour visser') + ' (Maj : toutes)' : 'Pièce non montée']; }
       case 'cable': return [R.cableName(d.id, d.end), R.plugged(s, d.id, d.end) ? 'Cliquer pour débrancher' : 'Glisser vers le port'];
       case 'lever': return ['Levier du socket', s.lever === 'open' ? 'Cliquer pour rabattre' : 'Cliquer pour relever']; case 'psuSwitch': return ['Interrupteur de l’alimentation', s.psuSwitch ? 'Position I (marche)' : 'Position O (arrêt)'];
-      case 'power': return ['Bouton d’allumage', 'Cliquer pour appuyer']; case 'tool': return [d.id === 'strap' ? 'Bracelet antistatique' : R.TOOLS[d.id === 'driver' ? 'driver' : d.id], 'Cliquer pour prendre']; default: return null;
+      case 'power': return ['Bouton d’allumage', 'Cliquer pour appuyer']; case 'porte': return this.passage?.tip(d.id); case 'table': return this.ui.tipTable(d.id); case 'tool': return [d.id === 'strap' ? 'Bracelet antistatique' : R.TOOLS[d.id === 'driver' ? 'driver' : d.id], 'Cliquer pour prendre']; default: return null;
     }
   }
-  overlay(d, on) { const L = this.lab; const ms = !d ? [] : d.kind === 'part' ? L.parts[d.id].meshes : d.kind === 'cable' ? L.cables[d.id].plug(d.end).meshes : d.kind === 'lever' ? L.parts.motherboard.leverMeshes : d.kind === 'psuSwitch' ? L.parts.psu.switchMeshes : d.kind === 'power' ? L.case.buttonMeshes : d.kind === 'tool' && L.tools[d.id] ? L.tools[d.id].meshes : []; for (const m of ms) { if (m.material.name === 'hit' || m.material.name === 'glass') continue; m.renderOverlay = on; m.overlayColor = Color3.FromHexString('#4cc3ff'); m.overlayAlpha = 0.16; } }
+  overlay(d, on) { const L = this.lab; const ms = !d ? [] : d.kind === 'part' ? L.parts[d.id].meshes : d.kind === 'cable' ? L.cables[d.id].plug(d.end).meshes : d.kind === 'lever' ? L.parts.motherboard.leverMeshes : d.kind === 'psuSwitch' ? L.parts.psu.switchMeshes : d.kind === 'power' ? L.case.buttonMeshes : d.kind === 'porte' ? this.passage?.portes[0].ms || [] : d.kind === 'tool' && L.tools[d.id] ? L.tools[d.id].meshes : []; for (const m of ms) { if (m.material.name === 'hit' || m.material.name === 'glass') continue; m.renderOverlay = on; m.overlayColor = Color3.FromHexString('#4cc3ff'); m.overlayAlpha = 0.16; } }
   setHover(d) { if (same(d, this.hover)) return; this.overlay(this.hover, false); this.hover = d; this.overlay(d, true); this.ui.tip(this.describe(d)); if (d?.kind === 'screw' && this.lab.tool === 'driver' && !this.lab.screws[d.id].busy && this.lab.s.parts[d.id.split(':')[0]]) { const h = this.lab.screws[d.id].hole; h.computeWorldMatrix(true); const m = h.getWorldMatrix(), q = new Quaternion(), p = new Vector3(); m.decompose(undefined, q, p); this.lab._driverAt(p.add(Vector3.TransformNormal(Vector3.Up(), m).normalize().scale(0.006)), q); } else if (!this.scene_busy) this.lab._driverFree(); }
   down(e) {
     if (e.event.button !== 0) return; const r = this.pick(); this.x0 = this.scene.pointerX; this.y0 = this.scene.pointerY; this.d = this.meta(r); this.r = r; this.shift = e.event.shiftKey; const d = this.d; if (!d) return;
@@ -66,6 +66,7 @@ export class Controls {
   }
   act(d, dbl, shift, r) {
     const L = this.lab; switch (d.kind) {
+      case 'porte': this.passage?.franchir(d.id); break; case 'table': this.ui.atelier.aller(d.id); break;
       case 'screw': shift ? L.allScrews(d.id.split(':')[0]) : L.screw(d.id); break;
       case 'cable': this.ui.select(d); if (R.plugged(L.s, d.id, d.end) || dbl) L.cable(d.id, d.end); break;
       case 'lever': L.lever(); break; case 'psuSwitch': L.psuSwitch(); break; case 'power': L.power(); break; case 'tool': L.setTool(d.id === L.tool ? 'hand' : d.id); break;

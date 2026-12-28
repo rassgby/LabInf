@@ -1,5 +1,6 @@
 // L'atelier : relie les règles (rules.js) aux objets 3D, joue les gestes et les animations.
 import { TransformNode, Vector3, Quaternion, Mesh, Matrix, Color3 } from './babylon.js';
+import { setTimeout } from './vie.js';
 import * as R from './rules.js';
 import { buildPC, SLOT_POSE, SCREW_POSE } from './models.js';
 import { Cable, CABLE_DEF, v3 } from './cables.js';
@@ -7,6 +8,7 @@ import { Geo, rng } from './geo.js';
 import { M } from './materials.js';
 import { BENCH } from './room.js';
 import { Marker } from './marker.js';
+import { depart } from './tables.js';
 
 const H = Math.PI / 2, E = (r) => Quaternion.FromEulerAngles(...r);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -129,7 +131,7 @@ export class Lab {
   // ------------------------------------------------------------ état -> 3D
   applyAll() {
     this.tweens.clear(); this.pasting = false; this.held.clear(); this.hideGhosts(); const s = this.s, c = s.upright ? UPRIGHT : LYING; this.caseNode.position.copyFrom(c.p); this.caseNode.rotationQuaternion.copyFrom(c.q);
-    for (const id of ['motherboard', ...Object.keys(this.parts).filter((k) => k !== 'motherboard')]) { this.parts[id].tw = null; const n = this.parts[id].node; n.setParent(null); n.scaling.setAll(1); if (s.parts[id]) this._seat(id, s.parts[id]); else { n.position.copyFrom(this.home[id].p); n.rotationQuaternion.copyFrom(this.home[id].q); } }
+    for (const id of ['motherboard', ...Object.keys(this.parts).filter((k) => k !== 'motherboard')]) { this.parts[id].tw = null; const n = this.parts[id].node; n.setParent(null); n.scaling.setAll(1); if (s.parts[id]) this._seat(id, s.parts[id]); else { n.position.copyFrom(this.parts[id].dropped?.p || this.home[id].p); n.rotationQuaternion.copyFrom(this.home[id].q); } }
     for (const k in this.screws) this._screwPose(k);
     for (const k in this.cables) this.cables[k].set(s.far[k], s.cables[k], true);
     for (const k in this.tools) this._toolHome(k); this.tools.strap.node.setEnabled(!s.strap); this.leverT = s.lever === 'open' ? 1 : 0; this.refresh();
@@ -283,18 +285,31 @@ export class Lab {
   }
   _power() {
     const r = R.boot(this.s); this.boot = r; this.s.power = r.power; this.bootAt = performance.now(); clearTimeout(this._sd); (this._bt || []).forEach(clearTimeout);
-    if (r.power) { this._bt = [setTimeout(() => this.audio.beeps(r.beeps), 1300)]; if (r.shutdown) this._sd = setTimeout(() => { this.off(); this.emit('msg', 'Le PC s’est coupé tout seul : protection thermique.', 'danger'); this.emit('shutdown', r); }, r.shutdown * 1000); }
+    if (r.power) { this._bt = [setTimeout(() => this.audio.beeps(r.beeps), 1300)]; if (r.shutdown) this._sd = setTimeout(() => this._coupe(r), r.shutdown * 1000); }
     this.emit('boot', r); this.changed(); return r;
   }
+  _coupe(r) { this.off(); this.emit('msg', 'Le PC s’est coupé tout seul : protection thermique.', 'danger'); this.emit('shutdown', r); }
   off() { this.s.power = false; clearTimeout(this._sd); (this._bt || []).forEach(clearTimeout); this.emit('off'); this.changed(); }
 
   // ------------------------------------------------------------ séances
   pickFault() { let f; do f = R.FAULTS[Math.floor(Math.random() * R.FAULTS.length)]; while (f.id === this.lastFault); return f.id; }
   start(mode, fid) {
-    this.off(); this.mode = mode; this.boot = null; this.fault = null; this.finished = false; this.s = R.createState(!['montage', 'examen'].includes(mode)); this.stats = { errors: 0, esd: 0, hints: 0, t0: performance.now() }; for (const p of Object.values(this.parts)) { p.esd = false; p.dropped = null; p.remote = null; }
-    if (mode === 'panne') { const f = R.FAULTS.find((x) => x.id === fid) || R.FAULTS[0]; this.lastFault = f.id; this.fault = f; f.set(this.s); }
-    if (mode === 'instruction') { const s = this.s; s.upright = false; s.paste = 'none'; for (const p of ['panel', 'cooler', 'gpu']) { s.parts[p] = null; R.SCREW_IDS.filter((k) => k.startsWith(p + ':')).forEach((k) => (s.screws[k] = false)); } for (const k of ['cord', 'hdmi', 'pcie', 'cpuFan']) s.cables[k] = false; s.far.pcie = false; s.psuSwitch = false; }
+    this.off(); this.mode = mode; this.boot = null; this.finished = false; Object.assign(this, depart(mode, fid)); if (this.fault) this.lastFault = this.fault.id; this.stats = { errors: 0, esd: 0, hints: 0, t0: performance.now() }; for (const p of Object.values(this.parts)) { p.esd = false; p.dropped = null; p.remote = null; }
     this.setGuide(null); this.setTool('hand'); this.applyAll(); this.emit('start', mode);
+  }
+  /** Rien en main, rien en mouvement : on peut passer à une autre machine sans couper un geste */
+  get libre() { return !this.held.size && !this.heldCable && !this.tweens.size && !this.pasting && !this.tilting && !this.trace?.busy && !this.trace?.demo && !Object.values(this.parts).some((p) => p.remote); }
+  /** Pièces posées ailleurs qu'à leur place : { id: 'x,y,z' } */
+  get pose() { const d = {}; for (const k in this.parts) { const q = this.parts[k].dropped; if (q && !this.s.parts[k]) d[k] = [q.p.x, q.p.y, q.p.z].map((v) => +v.toFixed(3)).join(); } return d; }
+  /** Ce qu'il faut garder de cette machine avant d'aller à une autre table */
+  range() { const esd = {}; for (const k in this.parts) if (this.parts[k].esd) esd[k] = true; return { mode: this.mode, s: this.s, fault: this.fault, stats: this.stats, pose: this.pose, esd, boot: this.boot, bootAt: this.bootAt || 0, finished: this.finished, cycle: this.cycle || null, last: this.trace?.last || null }; }
+  /** Installe la machine d'une autre table à la place de celle-ci, dans l'état où elle a été laissée */
+  prend(m) {
+    clearTimeout(this._sd); clearTimeout(this._df); (this._bt || []).forEach(clearTimeout); this.setGuide(null); for (const k in this.tools) if (!this.tools[k].hand) this._toolHome(k);
+    Object.assign(this, { mode: m.mode, s: m.s, fault: m.fault, stats: m.stats, finished: m.finished, boot: m.boot, bootAt: m.bootAt }); for (const k in this.screws) this.screws[k].busy = false;
+    for (const k in this.parts) { const p = this.parts[k], v = m.pose[k]; Object.assign(p, { esd: !!m.esd[k], dropped: v && !m.s.parts[k] ? { p: new Vector3(...v.split(',').map(Number)) } : null, remote: null, seating: false, app: null }); }
+    this.trace?.pose(m.cycle, m.last); if (this.s.power && !this.boot) { this.boot = R.boot(this.s); this.bootAt = performance.now() - 12000; } this.rot = this.s.power && this.boot?.spin ? 1 : 0; this.applyAll(); this.emit('table'); this.update(0);
+    if (this.s.power && this.boot.shutdown) this._sd = setTimeout(() => this._coupe(this.boot), Math.max(200, this.boot.shutdown * 1000 - (performance.now() - this.bootAt)));
   }
   steps() { return this.mode === 'demontage' ? R.DISASSEMBLE : this.mode === 'montage' ? R.ASSEMBLE : null; }
   current() { const l = this.steps(); if (!l) return null; const i = R.nextStep(l, this.s); if (i < 0) return { i, n: l.length }; const st = l[i]; return { i, n: l.length, step: st, target: typeof st.target === 'function' ? st.target(this.s) : st.target }; }

@@ -3,6 +3,7 @@ import { MeshBuilder, TransformNode, Vector3, Quaternion, Matrix, Ray, DynamicTe
 import * as R from './rules.js';
 import { Geo } from './geo.js';
 import { resolve } from './walk.js';
+import { SALLE } from './tables.js';
 import { M, FONT } from './materials.js';
 import { Comfort, handPose, outputCanvasOptions, wristFor } from './vr.js';
 
@@ -15,11 +16,12 @@ export const makeGlove = (scene, side) => {
     [0.034, 0.012, -0.01, -0.031].forEach((y, i) => finger(y, 0.04, [0.076, 0.084, 0.078, 0.062][i])); finger(0.046, -0.02, 0.07, true); ms.forEach((m) => { m.isPickable = false; });
     return { root, pose(v) { for (const f of F) { if (f.thumb) { f.k.rotation.set(-0.35, s * (0.25 + v * 0.35), 0); f.t.rotation.y = s * v * 0.5; } else { f.k.rotation.y = s * (0.2 + v * 0.95); f.t.rotation.y = s * (0.25 + v * 1.0); } } } };
   };
-export async function setupXR(scene, lab, ui, board, controls, light, engine) {
+/** salle : nœud qui porte la salle ; il glisse quand on change de table */
+export async function setupXR(scene, lab, ui, board, controls, light, engine, salle) {
   if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))) return null;
-  const floor = MeshBuilder.CreateGround('xrFloor', { width: 8, height: 6.6 }, scene); floor.position.set(0, 0.004, -2.9); floor.visibility = 0; floor.isPickable = true;
+  const { x0, x1, z0, z1 } = SALLE, floor = MeshBuilder.CreateGround('xrFloor', { width: x1 - x0 - 0.4, height: z1 - z0 - 0.4 }, scene); floor.parent = salle; floor.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2); floor.visibility = 0; floor.isPickable = true;
   const { WebXRDefaultExperience } = await import('./babylon-xr.js'), xr = await WebXRDefaultExperience.CreateAsync(scene, {
-    floorMeshes: [floor], teleportationOptions: { forceHandedness: 'right' }, outputCanvasOptions, disableDefaultUI: true, disableNearInteraction: true, inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
+    floorMeshes: [floor], teleportationOptions: { forceHandedness: 'right' }, outputCanvasOptions: { ...outputCanvasOptions } /* Babylon y inscrit la toile : une copie par lieu */, disableDefaultUI: true, disableNearInteraction: true, inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
     handSupportOptions: { handMeshes: { disableDefaultMeshes: true }, jointMeshes: { scaleFactor: 0.85 } },
   });
   if (!xr.baseExperience) return null;
@@ -61,7 +63,7 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
       case 'part': if (d.id === 'cpu' && ['paste', 'wipe'].includes(h.tool)) { lab.usePaste(h.tool); return; } if (h.tool !== 'hand') { say('Rangez l’outil (bouton A ou X) pour saisir une pièce.', 'info'); return; }
         if (lab.grab(d.id)) { h.part = d.id; const n = lab.parts[d.id].node; lab.parts[d.id].app = null; if (far) { h.off = null; } else { const inv = h.anchor.computeWorldMatrix(true).clone().invert(); h.off = Matrix.Compose(Vector3.One(), n.rotationQuaternion, n.position).multiply(inv); } } break;
       case 'screw': lab.tool = h.tool; lab.screw(d.id); break; case 'cable': if (h.tool === 'hand' && lab.grabCable(d.id, d.end)) { h.cab = d.id; h.end = d.end; } break;
-      case 'tool': d.id === 'strap' ? lab.strap() : setTool(h, d.id); break; case 'lever': lab.lever(); break; case 'psuSwitch': lab.psuSwitch(); break; case 'power': lab.power(); break;
+      case 'tool': d.id === 'strap' ? lab.strap() : setTool(h, d.id); break; case 'lever': lab.lever(); break; case 'psuSwitch': lab.psuSwitch(); break; case 'power': lab.power(); break; case 'porte': controls.passage?.franchir(d.id); break; case 'table': ui.atelier.aller(d.id); break;
     }
   }
   const SYM = { battery: 'axis', fan: 'fan', cooler: 'half' };
@@ -120,8 +122,12 @@ export async function setupXR(scene, lab, ui, board, controls, light, engine) {
   });
   xr.teleportation?.onAfterCameraTeleport?.add(() => { const c = base.camera.position, q = resolve({ x: c.x, z: c.z }); c.x = q.x; c.z = q.z; });
   base.onStateChangedObservable.add((st) => { // 2 = IN_XR, 3 = NOT_IN_XR
-    controls.xr = st === 2; if (st === 2) { controls.setHover(null); comfort.start(); const cy = lab.mode === 'instruction', x = cy ? -0.42 : 0; base.camera.position.set(x, base.camera.position.y, cy ? -0.75 : -0.95); base.camera.setTarget(new Vector3(x, 1.2, 0.4)); base.camera.minZ = 0.03; say(cy ? 'Visez le bloc qui envoie, gâchette, puis celui qui reçoit.' : 'Bienvenue. Approchez la main d’une pièce et serrez la gâchette. Trop bas ou trop haut ? Gardez Y ou X appuyé, manette gauche.', 'info'); } if (st === 3) { comfort.stop(); hud.setEnabled(false); for (const k in lab.tools) { lab.tools[k].hand = false; lab._toolHome(k); } lab.setTool('hand'); }
+    controls.xr = st === 2; if (st === 2) { controls.setHover(null); comfort.start(); const cy = lab.mode === 'instruction', x = cy ? -0.42 : 0, W = ui.atelier.walk, c = W.cam; // on garde sa place et son regard ; penché sur sa table, on se tient devant elle
+      if (W.on && !W.seat && !W.auto) { const y = base.camera.position.y; base.camera.position.set(c.target.x, y, c.target.z); base.camera.setTarget(new Vector3(c.target.x - Math.cos(c.alpha), y, c.target.z - Math.sin(c.alpha))); } else { base.camera.position.set(x, base.camera.position.y, cy ? -0.75 : -0.95); base.camera.setTarget(new Vector3(x, 1.2, 0.4)); } base.camera.minZ = 0.03; say(cy ? 'Visez le bloc qui envoie, gâchette, puis celui qui reçoit.' : 'Bienvenue. Approchez la main d’une pièce et serrez la gâchette. Trop bas ou trop haut ? Gardez Y ou X appuyé, manette gauche.', 'info'); } if (st === 3) { const p = base.camera.position, f = base.camera.getForwardRay(1).direction; ui.atelier.walk.placer({ ...resolve({ x: p.x, z: p.z }), a: Math.atan2(-f.z, -f.x) }); comfort.stop(); hud.setEnabled(false); for (const k in lab.tools) { lab.tools[k].hand = false; lab._toolHome(k); } lab.setTool('hand'); }
   });
   lab.on('start', (m) => controls.xr && m === 'instruction' && say('Visez le bloc qui envoie, gâchette, puis celui qui reçoit.', 'info'));
-  return { xr, hands, enter: () => base.enterXRAsync('immersive-vr', 'local-floor', xr.renderTarget) };
+  const glisse = (dx, dz) => { base.camera.position.addInPlaceFromFloats(dx, 0, dz); hud.position.addInPlaceFromFloats(dx, 0, dz); };
+  /** Se tenir devant l'établi */
+  const devant = () => { const c = base.camera.position; c.x = -0.15; c.z = -0.95; };
+  return { xr, hands, glisse, devant, enter: () => base.enterXRAsync('immersive-vr', 'local-floor', xr.renderTarget), quitter: () => base.exitXRAsync() };
 }

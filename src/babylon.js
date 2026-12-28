@@ -24,6 +24,7 @@ export { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 export { HDRFiltering } from '@babylonjs/core/Materials/Textures/Filtering/hdrFiltering.js';
 export { ReflectionProbe } from '@babylonjs/core/Probes/reflectionProbe.js';
 export { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+export { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 export { PointLight } from '@babylonjs/core/Lights/pointLight.js';
 export { SpotLight } from '@babylonjs/core/Lights/spotLight.js';
 export { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
@@ -42,6 +43,7 @@ export const MeshBuilder = { CreateBox, CreateCapsule, CreateGround, CreatePlane
 
 // Fonctions greffées sur le moteur et la scène : sans elles, rien ne s'affiche ou un effet manque, parfois sans message d'erreur
 import '@babylonjs/core/Meshes/instancedMesh.js'; // vis du boîtier
+import '@babylonjs/core/Meshes/thinInstanceMesh.js'; // les 20 tables et leurs PC (copies.js)
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture.js';
 import '@babylonjs/core/Engines/Extensions/engine.multiRender.js';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';

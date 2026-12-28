@@ -3,6 +3,7 @@ import { Vector3, Quaternion, MeshBuilder, TransformNode, Matrix } from './babyl
 import { Geo } from './geo.js';
 import { M, pbr } from './materials.js';
 import { pos, place } from './links.js';
+import { Moule } from './moules.js';
 
 const V = (a) => new Vector3(...a), DT = 1 / 90, FWD = Vector3.Forward(), rot = (q, v) => v.rotateByQuaternionToRef(q, new Vector3()), yaw = (r) => Quaternion.RotationYawPitchRoll(r, 0, 0);
 export const look = (d) => Quaternion.RotationYawPitchRoll(Math.atan2(d.x, d.z), -Math.asin(Math.max(-1, Math.min(1, d.y))), 0);
@@ -22,12 +23,14 @@ export class Rope {
   /** Point de départ du câble derrière une fiche, puis un second point qui impose sa direction */
   root(e, k = 0) { const p = this.pin[e]; return p.p.add(rot(p.q, FWD).scale(-this.tail[e] - k * this.seg * 0.8)); }
   pinIn() { for (const e of [0, 1]) if (this.pin[e]) { this.put(e ? this.n - 1 : 0, this.root(e)); this.put(e ? this.n - 2 : 1, this.root(e, 1)); } }
-  wake() { this.sleep = false; this.age = 0; this.calm = 0; }
+  wake() { this.sleep = false; this.age = 0; this.calm = 0; this.k = 0; }
+  /** Obstacles à portée du câble : inutile de tester toute la salle à chaque pas */
+  voisins() { const { x } = this, a = [9e9, 9e9, 9e9], b = [-9e9, -9e9, -9e9]; for (let i = 0; i < x.length; i += 3) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], x[i + k]); b[k] = Math.max(b[k], x[i + k]); } this.pres = solids.list.filter((s) => s[0] < b[0] + 0.3 && s[3] > a[0] - 0.3 && s[1] < b[1] + 0.3 && s[4] > a[1] - 0.3 && s[2] < b[2] + 0.3 && s[5] > a[2] - 0.3); }
   /** Pose de départ : tendu mou entre deux points, ou enroulé */
   lay(a, b) { const D = Vector3.Distance(a, b), sag = Math.sqrt(Math.max(0, 0.375 * Math.max(D, 0.05) * (this.len - D))); for (let i = 0; i < this.n; i++) { const k = i / (this.n - 1), v = Vector3.Lerp(a, b, k); v.y = Math.max(0.01, v.y - Math.min(sag, 0.5) * 4 * k * (1 - k)); v.z += Math.sin(k * Math.PI) * 0.01; this.put(i, v); } this.pinIn(); }
   coil(c) { let t = 0; for (let i = 0; i < this.n; i++) { const R = 0.075 + 0.045 * (i / this.n); this.put(i, new Vector3(c.x + Math.cos(t) * R, c.y + this.r + (i / this.n) * 0.016, c.z + Math.sin(t) * R)); t += this.seg / R; } this.sleep = true; }
   step() {
-    const { x, o, n, seg, r } = this, a = this.pin[0] ? 2 : 0, z = this.pin[1] ? n - 2 : n, W = (i) => (i >= a && i < z ? 1 : 0); let mv = 0;
+    const { x, o, n, seg, r } = this, a = this.pin[0] ? 2 : 0, z = this.pin[1] ? n - 2 : n, W = (i) => (i >= a && i < z ? 1 : 0); let mv = 0; if (!this.pres || (this.k = (this.k || 0) + 1) % 8 === 1) this.voisins();
     for (let i = a; i < z; i++) for (let k = 0; k < 3; k++) { const j = i * 3 + k, v = (x[j] - o[j]) * 0.972; o[j] = x[j]; x[j] += v + (k === 1 ? -9.81 * DT * DT : 0); }
     this.pinIn();
     for (let it = 0; it < 14; it++) {
@@ -40,17 +43,17 @@ export class Rope {
   /** Un plateau est plus mince qu'un maillon : si le câble passe au travers, il glisse jusqu'au bord libre le plus proche */
   untangle(W) {
     const { x, o, r } = this; let cut = false;
-    for (const b of solids.list) { if (b[4] - b[1] > 0.06) continue; const y = (b[1] + b[4]) / 2;
+    for (const b of this.pres) { if (b[4] - b[1] > 0.06) continue; const y = (b[1] + b[4]) / 2;
       for (let i = 0; i < this.n - 1; i++) {
         const p = i * 3, q = p + 3, ya = x[p + 1] - y, yb = x[q + 1] - y; if (ya * yb >= 0) continue; const t = ya / (ya - yb), X = x[p] + (x[q] - x[p]) * t, Z = x[p + 2] + (x[q + 2] - x[p + 2]) * t; if (X <= b[0] || X >= b[3] || Z <= b[2] || Z >= b[5]) continue;
-        const free = (u, v) => !solids.list.some((c) => c !== b && u > c[0] && u < c[3] && v > c[2] && v < c[5] && y > c[1] && y < c[4]), E = [[X - b[0], 0, -1, free(b[0] - 0.01, Z)], [b[3] - X, 0, 1, free(b[3] + 0.01, Z)], [Z - b[2], 2, -1, free(X, b[2] - 0.01)], [b[5] - Z, 2, 1, free(X, b[5] + 0.01)]].filter((e) => e[3]).sort((e, f) => e[0] - f[0])[0]; if (!E) continue;
+        const free = (u, v) => !this.pres.some((c) => c !== b && u > c[0] && u < c[3] && v > c[2] && v < c[5] && y > c[1] && y < c[4]), E = [[X - b[0], 0, -1, free(b[0] - 0.01, Z)], [b[3] - X, 0, 1, free(b[3] + 0.01, Z)], [Z - b[2], 2, -1, free(X, b[2] - 0.01)], [b[5] - Z, 2, 1, free(X, b[5] + 0.01)]].filter((e) => e[3]).sort((e, f) => e[0] - f[0])[0]; if (!E) continue;
         cut = true; const m = Math.min(0.012, E[0] + r + 0.002) * E[2]; for (const [k, j] of [[i, p], [i + 1, q]]) if (W(k)) { x[j + E[1]] += m; o[j + E[1]] += m; }
       } }
     return cut;
   }
   touch(j, r) {
     const { x, o } = this, rub = (f) => { o[j] += (x[j] - o[j]) * f; o[j + 2] += (x[j + 2] - o[j + 2]) * f; o[j + 1] = x[j + 1]; }; if (x[j + 1] < r) { x[j + 1] = r; rub(0.3); }
-    for (const b of solids.list) { const px = x[j], py = x[j + 1], pz = x[j + 2]; if (px <= b[0] - r || px >= b[3] + r || py <= b[1] - r || py >= b[4] + r || pz <= b[2] - r || pz >= b[5] + r) continue; const c = [px - b[0] + r, b[3] + r - px, py - b[1] + r, b[4] + r - py, pz - b[2] + r, b[5] + r - pz]; let m = 0; for (let k = 1; k < 6; k++) if (c[k] < c[m]) m = k; if (o[j + 1] >= b[4]) m = 3; x[j + (m >> 1)] += m & 1 ? c[m] : -c[m]; rub(0.3); }
+    for (const b of this.pres) { const px = x[j], py = x[j + 1], pz = x[j + 2]; if (px <= b[0] - r || px >= b[3] + r || py <= b[1] - r || py >= b[4] + r || pz <= b[2] - r || pz >= b[5] + r) continue; const c = [px - b[0] + r, b[3] + r - px, py - b[1] + r, b[4] + r - py, pz - b[2] + r, b[5] + r - pz]; let m = 0; for (let k = 1; k < 6; k++) if (c[k] < c[m]) m = k; if (o[j + 1] >= b[4]) m = 3; x[j + (m >> 1)] += m & 1 ? c[m] : -c[m]; rub(0.3); }
   }
   warm(k = 260) { this.wake(); for (let i = 0; i < k && !this.sleep; i++) this.step(); this.sleep = true; this.draw(); }
   tick(dt) { if (this.sleep) return; this.acc = Math.min(this.acc + dt, DT * 4); while (this.acc >= DT) { this.acc -= DT; this.step(); } this.draw(); }
@@ -63,7 +66,7 @@ export class Rope {
 
 /** Fiches : RJ45 à languette, prise électrique C13 (appareil) et C14 (bandeau) */
 const PLUG = {
-  rj(q, m) { q.box(M.rjc, [0.0117, 0.0082, 0.0215], [0, 0, 0], { b: 0.0008 }); for (let i = 0; i < 8; i++) q.box(M.gold, [0.0007, 0.0005, 0.007], [-0.0036 + i * 0.00102, 0.0042, 0.0068], { b: 0 }); q.box(M.rjc, [0.0055, 0.0011, 0.017], [0, -0.0058, -0.002], { r: [0.16, 0, 0], b: 0.0003 }); q.box(m, [0.0128, 0.0105, 0.015], [0, -0.0002, -0.0165], { b: 0.0025 }); q.cyl(m, 0.0072, 0.014, [0, 0, -0.029], { ax: 'z', t: 12 }); },
+  rj(q, m) { q.box(M.rjc, [0.0117, 0.0082, 0.0215], [0, 0, 0], { b: 0.0008 }); for (let i = 0; i < 8; i++) q.box(M.rjc, [0.0007, 0.0005, 0.007], [-0.0036 + i * 0.00102, 0.0042, 0.0068], { c: '#d9a53a', b: 0 }); q.box(M.rjc, [0.0055, 0.0011, 0.017], [0, -0.0058, -0.002], { r: [0.16, 0, 0], b: 0.0003 }); q.box(m, [0.0128, 0.0105, 0.015], [0, -0.0002, -0.0165], { b: 0.0025 }); q.cyl(m, 0.0072, 0.014, [0, 0, -0.029], { ax: 'z', t: 12 }); },
   c13(q) { const c = '#17191b'; q.box(M.rubber, [0.028, 0.021, 0.03], [0, 0, -0.012], { c, b: 0.004 }); q.box(M.rubber, [0.0235, 0.0165, 0.016], [0, 0, 0.008], { c: '#0c0d0e', b: 0.003 }); q.cyl(M.rubber, 0.017, 0.022, [0, 0, -0.036], { ax: 'z', c, t: 14 }); q.cyl(M.rubber, 0.0115, 0.02, [0, 0, -0.054], { ax: 'z', c, t: 12 }); },
 };
 PLUG.c14 = PLUG.c13; const TAIL = { rj: 0.036, c13: 0.064, c14: 0.064 }, IN = { rj: 0.011, c13: 0.012, c14: 0.012 }, FLAT = { rj: 0.007, c13: 0.011, c14: 0.011 }, COIL = 0.13, posed = (k) => /^pose/.test(k || '');
@@ -72,8 +75,8 @@ PLUG.c14 = PLUG.c13; const TAIL = { rj: 0.036, c13: 0.064, c14: 0.064 }, IN = { 
 export class Cords {
   /** jacks : { id: { p, ry, t } } (ry = direction d'enfichage) ; def : { id: { color, len, r, home:[x,y,z], ta, tb } } */
   constructor(st, jacks, def, o = {}) {
-    Object.assign(this, { st, jacks, def, o }); this.r = {}; M.rjc ||= pbr('rjClair', { c: '#c9d3d8', r: 0.12 });
-    for (const c in def) { const d = def[c], mat = (st['cord' + d.color] ||= pbr('cord' + d.color, { c: d.color, r: 0.46, coat: 0.2 })), t = [d.ta || 'rj', d.tb || 'rj'], plugs = t.map((k, e) => { const N = new TransformNode(`fiche${c}${e}`, st.scene), q = new Geo(); N.parent = st.world; N.rotationQuaternion = new Quaternion(); PLUG[k](q, mat); N.ms = q.build('f' + c + e, N, st.scene, null); return N; }); this.r[c] = new Rope(st, c, d.len, d.r || 0.0029, mat, plugs, t.map((k) => TAIL[k])); this.r[c].cur = [undefined, undefined]; for (const e of [0, 1]) st.hand.add(this.item(c, e)); }
+    Object.assign(this, { st, jacks, def, o }); this.r = {}; const moules = {}; M.rjc ||= pbr('rjClair', { c: '#c9d3d8', r: 0.12 });
+    for (const c in def) { const d = def[c], mat = (st['cord' + d.color] ||= pbr('cord' + d.color, { c: d.color, r: 0.46, coat: 0.2 })), t = [d.ta || 'rj', d.tb || 'rj'], plugs = t.map((k, e) => { const N = new TransformNode(`fiche${c}${e}`, st.scene), m = k === 'rj' ? k + d.color : k; N.parent = st.world; N.rotationQuaternion = new Quaternion(); N.ms = (moules[m] ||= new Moule(st.scene, 'fiche' + m, (q) => PLUG[k](q, mat))).pose(N, null); return N; }); this.r[c] = new Rope(st, c, d.len, d.r || 0.0029, mat, plugs, t.map((k) => TAIL[k])); this.r[c].cur = [undefined, undefined]; for (const e of [0, 1]) st.hand.add(this.item(c, e)); }
   }
   pose(j) { const k = this.jacks[j], q = yaw(k.ry); return { p: V(k.p).add(rot(q, FWD).scale(-IN[k.t || 'rj'])), q }; }
   /** Position tenue d'un bout : dans sa prise, ou posé à plat */

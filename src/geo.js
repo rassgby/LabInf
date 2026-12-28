@@ -81,9 +81,14 @@ export class Geo {
       v.set(vd.normals[i * 3], vd.normals[i * 3 + 1], vd.normals[i * 3 + 2]);
       Vector3.TransformNormalToRef(v, m, t); t.normalize(); k.normals.push(t.x, t.y, t.z);
       k.uvs.push(vd.uvs ? vd.uvs[i * 2] : 0, vd.uvs ? vd.uvs[i * 2 + 1] : 0);
-      k.colors.push(...col);
+      if (vd.ao) { const a = vd.ao[i]; k.colors.push(col[0] * a, col[1] * a, col[2] * a, 1); } else k.colors.push(...col);
     }
     for (const i of vd.indices) k.indices.push(i + base);
+    return this;
+  }
+  /** Modèle Blender lu par modeles.js : fondu avec les autres formes, donc sans appel de rendu en plus */
+  model(parts, pos, mats) {
+    for (const { mat, c, vd } of parts) { if (WIND > 0 && !vd.ok) for (let i = 0; i < vd.indices.length; i += 3) [vd.indices[i + 1], vd.indices[i + 2]] = [vd.indices[i + 2], vd.indices[i + 1]]; vd.ok = true; this.add(mats[mat], vd, pos, { c }); }
     return this;
   }
   /** Boîte à arêtes adoucies. s=[largeur,hauteur,profondeur] en mètres, b = chanfrein */
@@ -106,7 +111,8 @@ const n = o.t || 32, R = d / 2, path = Array.from({ length: n + 1 }, (_, i) => n
   quad(mat, s, pos, o = {}) {
     const [w, h] = [s[0] / 2, s[1] / 2];
     const I = WIND > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
-    return this.add(mat, { positions: [-w, 0, -h, w, 0, -h, w, 0, h, -w, 0, h], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], uvs: [0, 0, 1, 0, 1, 1, 0, 1], indices: I }, pos, o);
+    const [a, b, c, d] = o.uv || [0, 0, 1, 1]; // o.uv : la part de l'image à montrer
+    return this.add(mat, { positions: [-w, 0, -h, w, 0, -h, w, 0, h, -w, 0, h], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], uvs: [a, b, c, b, c, d, a, d], indices: I }, pos, o);
   }
   /** Surface paramétrique f(u,v) -> [x,y,z] */
   surf(mat, f, nu, nv, pos = [0, 0, 0], o = {}) {
